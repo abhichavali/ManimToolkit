@@ -326,6 +326,7 @@ def voice(a):
     if "colors(" not in head:
         print("BRIEF: the shared part has no colors(...) line; every file should start with the same one")
     for k, why in (("**Knows**", "what the viewer already knows; everything else is explained before it's used"),
+                   ("**Stakes**", "the real problem this solves; the viewer should always know why they're learning it"),
                    ("**Crux**", "the step(s) where understanding is won or lost; they get the most time")):
         if k not in head:
             print(f"BRIEF: no {k} line: {why}")
@@ -950,10 +951,11 @@ SERIES = """# <Title>  (~N min)
 **Knows**: <what the narration may use without explaining, listed literally; everything else gets explained>.
 **Hook**: <the concrete question or picture of the first 20 s>. **Insight**: <the one sentence the viewer keeps>.
 **Payoff**: <how the ending answers the hook>.
+**Stakes**: <the real problem this solves and what goes wrong without it, as a concrete situation>.
 **Crux**: <the one or two steps where understanding is won or lost, and the misconception each must defeat>.
-**Ladder**: <the ideas in teaching order, each resting only on Knows and earlier rungs>:
-1. (support, 0:45) <...>
-2. (core, 2:30) <...>
+**Ladder**: <the ideas in teaching order, each resting only on Knows and earlier rungs, with the problem it solves>:
+1. (support, 0:45) <...>, because <what we're stuck on here>
+2. (core, 2:30) <...>, because <the problem it removes>
 3. (aside, cut) <...>
 
 Every file starts:

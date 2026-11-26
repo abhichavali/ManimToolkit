@@ -218,6 +218,20 @@ checkpoints now follow the new build and the old upload may not match them.
 
 Checked with `python3 tests/test_youtube.py`, and in the desktop app's Chromium pane against a stand-in for YouTube's
 player and against a blocked `iframe_api` script. Not yet checked against the real YouTube player.
+
+Checked with `python3 tests/test_check.py`, against `tests/mock_anthropic.py`:
+- `site()` turns chat on only when there is a key, and keeps the key out of the page.
+- `mtk serve` sends the model, workspace header, fallback beta and `cache_control`, and streams the answer.
+- Malformed history gets 400, no key gets 403, and the key file gets 404.
+
+In the desktop app's Chromium pane against the mock:
+- answers streamed in;
+- the `[2:09]` link jumped the video;
+- follow-ups carried the history and the viewer's position;
+- the conversation survived a reload;
+- Stop kept the partial answer and Clear emptied it;
+- at 375 px wide nothing overflowed.
+
 ## Explaining, not summarizing
 
 Past scripts were often correct but compressed: they named an idea, stated the result and moved on, leaving the
@@ -226,9 +240,11 @@ viewer to infer the step in between. The skill now treats explanation as its own
 - **A teaching plan opens every brief.**
   - **Viewer** and **Knows**: what the narration may use without explaining. Everything else gets explained before
     it's used.
+  - **Stakes**: the real problem the topic solves and what goes wrong without it. The video opens on it, and the
+    viewer should always know why they're learning what's on screen.
   - **Crux**: the one or two steps where understanding is won or lost, and the misconception each must defeat.
-  - **Ladder**: the ideas in order, each tagged core, support or aside, with a time for each. Core gets at least
-    half the runtime, and asides are cut.
+  - **Ladder**: the ideas in order, each tagged core, support or aside, with a time for each and the immediate
+    problem it solves. Core gets at least half the runtime, and asides are cut.
 - **Teacher's rules for the script.** Why before what. Nothing used before it's explained. Every "so" comes with
   its reason. Introduce an idea, use it on the example, then sum it up. At the crux, slow down to ~105 words per
   minute and say it more than once. Hold the picture after a reveal.
@@ -236,7 +252,7 @@ viewer to infer the step in between. The skill now treats explanation as its own
   who the viewer is and every beat's words and picture, with no facts, plan or insight line. It logs every gap, skipped step,
   unexplained "why", overloaded beat and aside, and says where the main idea is won or lost.
 - **`mtk voice` flags** hand-waves ("clearly", "it turns out", "it's easy to see"), beats over 50 words, and a
-  missing Knows or Crux line.
+  missing Knows, Stakes or Crux line.
 
 **Tested on Koopman episode 1** (an older script), the cold read found 17 problems:
 - the central linearity argument was one dense spoken equation;

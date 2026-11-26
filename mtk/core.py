@@ -338,15 +338,18 @@ def tts(text, voice=None, style=None):
         req = urllib.request.Request(TTS_URL, body, {"Authorization": f"Bearer {_key()}",
                                                      "Content-Type": "application/json"})
         pcm = None
-        for attempt in range(4):
+        for attempt in range(8):
             try:
                 pcm = urllib.request.urlopen(req, timeout=180).read()
                 break
             except urllib.error.HTTPError as e:
+                if e.code == 402 and b"in_flight" in (e.read() or b"") and attempt < 7:
+                    time.sleep(5 * (attempt + 1))  # low balance caps parallel requests: wait for others to settle
+                    continue
                 if e.code in (402, 403):  # key or account spending limit: retrying won't help
                     _QUOTA["out"] = True
                     break
-                if attempt == 3:
+                if attempt >= 3:
                     raise
                 time.sleep(3 * (attempt + 1))
             except Exception:

@@ -120,6 +120,41 @@ details.tx summary { cursor: pointer; font: 600 14px/1.2 var(--body); color: var
 .subj { display: grid; gap: 8px; }
 .subj p { margin: 0; color: var(--ink2); font-size: 14px; }
 .subj a { color: var(--accent); font-size: 14px; }
+.qbar { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; }
+.quiz { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface); min-width: 0; }
+.quiz .qtop { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.quiz .qtop h2 { margin: 0; font: 800 20px/1.2 var(--display); }
+.quiz .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.quiz .chips button { font: 600 13.5px/1.2 var(--body); padding: 7px 12px; border-radius: 999px; border: 1px solid var(--hair); background: none; color: var(--ink2); cursor: pointer; }
+.quiz .chips button[aria-pressed="true"] { background: var(--raise); color: var(--ink); border-color: var(--accent); }
+.quiz .qmeta { margin: 0; color: var(--muted); font: 500 13px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.quiz .qtext { margin: 0; font: 600 clamp(17px, 2.2vw, 20px)/1.4 var(--body); max-width: 70ch; }
+.quiz ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.quiz .choice { width: 100%; min-height: 48px; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; padding: 10px 14px;
+  border: 1px solid var(--hair); border-radius: 8px; background: var(--raise); color: var(--ink); font: 500 16px/1.35 var(--body); cursor: pointer; }
+.quiz .choice:disabled { cursor: default; opacity: .6; }
+.quiz .choice .n { font: 500 13px/1 var(--mono); color: var(--muted); }
+.quiz .choice.right { border: 2px solid var(--good); opacity: 1; }
+.quiz .choice.wrong { border: 2px solid var(--rose); opacity: 1; }
+.quiz .why { margin: 0; color: var(--ink2); font-size: 15.5px; max-width: 70ch; }
+.quiz .why b { color: var(--ink); }
+.quiz img.fig { vertical-align: middle; max-width: 100%; margin: 3px 4px; padding: 2px 4px; background: #fff; border-radius: 8px; }
+.quiz .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.quiz .choice.sel { border: 2px solid var(--accent); }
+.quiz .xtop { position: sticky; top: 0; z-index: 2; padding: 6px 0; background: var(--surface); }
+.quiz .xclock { font: 700 20px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.quiz .xclock.low { color: var(--rose); }
+.quiz .xnav { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; max-width: 460px; }
+.quiz .xnav button { min-height: 40px; padding: 0; border: 1px solid var(--hair); border-radius: 6px; background: none; color: var(--ink2); font: 600 14px/1 var(--mono); cursor: pointer; }
+.quiz .xnav button.ans { background: var(--raise); color: var(--ink); }
+.quiz .xnav button[aria-current="true"] { border: 2px solid var(--accent); }
+.quiz .xnote { margin: 0; color: var(--ink2); font-size: 15.5px; max-width: 70ch; }
+.quiz .xrev { gap: 18px; }
+.quiz .xrev li { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.quiz .xrev .qtext { font-size: 16.5px; }
+.quiz .xrev b { color: var(--ink); }
+.quiz .xrev .ok { color: var(--good); }
+.quiz .xrev .no { color: var(--rose); }
 .switch { display: flex; gap: 8px; align-items: center; color: var(--ink2); font-size: 14px; cursor: pointer; }
 .switch input { accent-color: var(--gold); width: 16px; height: 16px; margin: 0; }
 .chat { display: grid; gap: 10px; border-top: 1px solid var(--hair); padding-top: 14px; }
@@ -154,7 +189,9 @@ details.tx summary { cursor: pointer; font: 600 14px/1.2 var(--body); color: var
     <div class="bar" aria-hidden="true"><i style="background:var(--sky)"></i><i style="background:var(--ember)"></i><i style="background:var(--mint)"></i><i style="background:var(--lilac)"></i><i style="background:var(--gold)"></i><i style="background:var(--rose)"></i></div>
     <p class="meta" id="meta"></p>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Subjects" hidden></nav>
+    <div class="qbar" id="qbar" hidden></div>
   </header>
+  <section class="quiz" id="quiz" hidden aria-label="Quick quiz"></section>
   <main class="layout">
     <section class="stage" aria-label="Player">
       <div class="frame"><video id="v" playsinline preload="metadata"></video><div id="ytbox" hidden><div id="ytp"></div></div><p id="ytcap"></p><div class="vov" hidden></div></div>
@@ -447,6 +484,159 @@ function closeCheckpoint(done) {
   renderShelf();
   tick();
 }
+/* ---------------- quick quiz: one question at a time, instant feedback, missed questions come back ---------------- */
+let quiz = null;  // {S, filter, pool, i, right, picked, order}
+const qLog = () => store.get(sk('quiz'), { missed: {} });
+const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const qz = () => (SUBJ.find(x => x.slug === tab) || {}).quiz || {};
+// question text may carry drawings: [[key]] names an SVG in quiz.figs (chemical structures and the like)
+const qfig = s => esc(s).replace(/\[\[(\w+)\]\]/g, (m, k) => (qz().figs || {})[k] ? `<img class="fig" alt="structure drawing" src="data:image/svg+xml,${encodeURIComponent(qz().figs[k])}">` : m);
+const chn = c => (qz().chNames || {})[c] || 'Ch ' + c;  // a set's label: its chapter, unless the bank names it
+const epQs = stem => { const S = SUBJ.find(x => x.slug === tab); return S && S.quiz && stem ? S.quiz.questions.filter(q => q.ep === stem) : []; };
+function quizBar() {  // the whole bank, plus the questions tied to the video now open (q.ep = its stem)
+  const S = SUBJ.find(x => x.slug === tab), mine = cur ? epQs(cur.stem) : [];
+  $('#qbar').hidden = !(S && S.quiz);
+  const live = xLive(), log = xLog();
+  const xbtn = (x, n) => live && live.n !== n ? '' : `<button class="btn" type="button" data-xopen="${n}">${live ? 'Resume: ' : ''}${esc(x.title)}${!live && log[n] ? ` · last ${log[n].score}/${x.ids.length}` : ''}</button>`;
+  $('#qbar').innerHTML = S && S.quiz ? `<button class="btn primary" type="button" data-qopen="1">${esc(S.quiz.title)}: ${S.quiz.questions.length} questions</button>${mine.length ? `<button class="btn" type="button" data-qep="1">This video: ${mine.length} questions</button>` : ''}${(S.quiz.exams || []).map(xbtn).join('')}` : '';
+}
+function quizNext() {
+  quiz.picked = null;
+  quiz.order = quiz.i < quiz.pool.length ? shuffled(quiz.pool[quiz.i].choices.map((_, k) => k)) : null;
+  quizDraw();
+}
+function quizStart(filter) {
+  const S = SUBJ.find(x => x.slug === tab), log = qLog();
+  const pool = S.quiz.questions.filter(q => filter === 'all' || (filter === 'ep' ? cur && q.ep === cur.stem : filter === 'missed' ? log.missed[q.id] : String(q.ch) === filter));
+  quiz = { S, filter, pool: shuffled(pool), i: 0, right: 0, picked: null, order: null };
+  exam = null;
+  v.pause();
+  $('#quiz').hidden = false;
+  quizNext();
+  try { $('#quiz').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { }
+}
+function quizClose() { quiz = null; exam = null; $('#quiz').hidden = true; $('#quiz').innerHTML = ''; }
+function quizPick(k) {  // k: position on screen
+  if (!quiz || quiz.picked != null || !quiz.order || quiz.order[k] === undefined) return;
+  const q = quiz.pool[quiz.i], log = qLog();
+  quiz.picked = k;
+  if (quiz.order[k] === q.answer) { quiz.right++; delete log.missed[q.id]; } else log.missed[q.id] = 1;
+  store.set(sk('quiz'), log);
+  quizDraw();
+}
+function quizDraw() {
+  const { S, filter, pool, i, right, picked, order } = quiz, log = qLog();
+  const missed = Object.keys(log.missed).length;
+  const chs = [...new Set(S.quiz.questions.map(q => q.ch))];
+  const chip = (f, t) => `<button type="button" data-qfilter="${esc(f)}" aria-pressed="${filter === f}">${esc(t)}</button>`;
+  const top = `<div class="qtop"><h2>${esc(S.quiz.title)}</h2><div class="chips">${chip('all', 'All')}${chs.map(c => chip(String(c), chn(c))).join('')}${chip('missed', `Missed (${missed})`)}<button type="button" data-qclose="1">Close</button></div></div>`;
+  let body;
+  if (!pool.length) body = `<p class="why">Nothing missed right now. Pick another set above.</p>`;
+  else if (i >= pool.length) {
+    body = `<p class="qtext">You got ${right} of ${pool.length}.</p><p class="why">${missed ? `${missed} question${missed > 1 ? 's' : ''} still on your missed list.` : 'Nothing left on your missed list.'}</p>
+      <div class="acts">${missed ? '<button class="btn primary" type="button" data-qfilter="missed">Retry missed</button>' : ''}<button class="btn" type="button" data-qfilter="${esc(filter)}">Go again</button></div>`;
+  } else {
+    const q = pool[i], done = picked != null, ok = done && order[picked] === q.answer;
+    const ep = q.ep && ALL.find(e => e.stem === q.ep);
+    body = `<p class="qmeta">Question ${i + 1} of ${pool.length} · ${esc(chn(q.ch))} · ${esc(q.topic)} · ${right} right</p><p class="qtext">${qfig(q.q)}</p>
+      <ol>${order.map((c, k) => `<li><button class="choice${done && c === q.answer ? ' right' : ''}${done && k === picked && !ok ? ' wrong' : ''}" type="button" data-qpick="${k}"${done ? ' disabled' : ''}><span class="n">${k + 1}</span><span>${qfig(q.choices[c])}</span></button></li>`).join('')}</ol>
+      ${done ? `<p class="why" aria-live="polite"><b>${ok ? 'Right.' : 'Not quite.'}</b> ${qfig(q.why)}</p><div class="acts"><button class="btn primary" type="button" data-qnext="1" id="qnext">${i + 1 < pool.length ? 'Next question' : 'See score'}</button>${ep ? `<button class="btn" type="button" data-qwatch="${esc(ep.stem)}">Rewatch: ${esc(ep.title)}</button>` : ''}</div>` : ''}`;
+  }
+  $('#quiz').innerHTML = top + body;
+  const nx = $('#qnext');
+  if (nx) nx.focus({ preventScroll: true });
+}
+/* ---------------- practice exams: timed, answers hidden until you submit, the clock runs on a deadline so it survives a reload ---------------- */
+let exam = null;  // {S, n, x, qs, view: intro|test|confirm|result, i, ans, flag, deadline, res}
+const xLive = () => store.get(sk('examlive'), null);  // the attempt in progress: {n, i, ans, flag, deadline}
+const xLog = () => store.get(sk('examlog'), {});  // last finished attempt per exam: {n: {ans, score, used}}
+const xTotal = () => exam.S.quiz.minutes * 60;
+function xSave() { const { n, i, ans, flag, deadline } = exam; store.set(sk('examlive'), { n, i, ans, flag, deadline }); }
+function xOpen(n) {
+  const S = SUBJ.find(x => x.slug === tab), x = S.quiz.exams[n], live = xLive();
+  quiz = null;
+  exam = { S, n, x, qs: x.ids.map(id => S.quiz.questions.find(q => q.id === id)), view: 'intro', i: 0, ans: {}, flag: {}, deadline: 0, res: null };
+  v.pause();
+  $('#quiz').hidden = false;
+  if (live && live.n === n) { Object.assign(exam, live, { view: 'test' }); if (Date.now() >= exam.deadline) return xSubmit(); }
+  xDraw();
+  try { $('#quiz').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { }
+}
+function xBegin() {
+  Object.assign(exam, { view: 'test', i: 0, ans: {}, flag: {}, deadline: Date.now() + xTotal() * 1000 });
+  xSave(); quizBar(); xDraw();
+}
+function xGo(i) { exam.i = Math.max(0, Math.min(exam.qs.length - 1, i)); exam.view = 'test'; xSave(); xDraw(); }
+function xPick(c) {  // pressing your answer again clears it, as erasing would
+  const q = exam.qs[exam.i];
+  if (exam.view !== 'test' || c >= q.choices.length) return;
+  if (exam.ans[q.id] === c) delete exam.ans[q.id]; else exam.ans[q.id] = c;
+  xSave(); xDraw();
+}
+function xFlag() { const id = exam.qs[exam.i].id; if (exam.flag[id]) delete exam.flag[id]; else exam.flag[id] = 1; xSave(); xDraw(); }
+function xSubmit() {
+  const { n, qs, ans, deadline } = exam, missed = qLog(), log = xLog();
+  qs.forEach(q => { if (ans[q.id] === q.answer) delete missed.missed[q.id]; else missed.missed[q.id] = 1; });
+  store.set(sk('quiz'), missed);
+  exam.res = log[n] = { ans, score: qs.filter(q => ans[q.id] === q.answer).length, used: Math.min(xTotal(), xTotal() - (deadline - Date.now()) / 1000) };
+  store.set(sk('examlog'), log);
+  store.set(sk('examlive'), null);
+  exam.view = 'result';
+  quizBar(); xDraw();
+  try { $('#quiz').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { }
+}
+const xPace = () => Math.min(exam.qs.length, Math.floor((xTotal() - (exam.deadline - Date.now()) / 1000) / (xTotal() / exam.qs.length)) + 1);
+function xNav() {
+  return `<div class="xnav" role="group" aria-label="Jump to a question">${exam.qs.map((q, k) => {
+    const a = exam.ans[q.id] != null, f = exam.flag[q.id];
+    return `<button type="button" data-xgo="${k}" class="${a ? 'ans' : ''}"${exam.view === 'test' && k === exam.i ? ' aria-current="true"' : ''} aria-label="Question ${k + 1}, ${a ? 'answered' : 'blank'}${f ? ', marked' : ''}">${k + 1}${f ? '?' : ''}</button>`;
+  }).join('')}</div>`;
+}
+function xResult() {
+  const { qs, res, S } = exam, chs = [...new Set(qs.map(q => q.ch))];
+  const row = (q, k) => {
+    const a = res.ans[q.id], ok = a === q.answer, ep = q.ep && ALL.find(e => e.stem === q.ep);
+    return `<li><p class="qmeta">${k + 1} · <span class="${ok ? 'ok' : 'no'}">${ok ? 'Right' : a == null ? 'Blank' : 'Wrong'}</span> · ${esc(chn(q.ch))} · ${esc(q.topic)}</p><p class="qtext">${qfig(q.q)}</p>
+      ${ok ? '' : `<p class="xnote">Your answer: ${a == null ? 'none' : qfig(q.choices[a])}</p>`}<p class="xnote"><b>Correct: ${qfig(q.choices[q.answer])}</b> ${qfig(q.why)}</p>
+      ${!ok && ep ? `<div class="acts"><button class="btn" type="button" data-qwatch="${esc(ep.stem)}">Rewatch: ${esc(ep.title)}</button></div>` : ''}</li>`;
+  };
+  return `<p class="qtext">You got ${res.score} of ${qs.length} (${Math.round(100 * res.score / qs.length)}%).</p>
+    <p class="xnote">${chs.map(c => `${esc(chn(c))}: ${qs.filter(q => q.ch === c && res.ans[q.id] === q.answer).length} of ${qs.filter(q => q.ch === c).length}`).join(' · ')} · Time used: ${fmt(res.used)} of ${esc(S.quiz.minutes)}:00${res.used >= xTotal() ? ' (time ran out, so your answers were submitted for you)' : ''}</p>
+    <p class="xnote">Anything you missed is now on the quick quiz's Missed list.</p>
+    <div class="acts"><button class="btn primary" type="button" data-xretake="1">Retake this exam</button></div>
+    <ol class="xrev">${qs.map(row).join('')}</ol>`;
+}
+function xDraw() {
+  const { x, qs, view, i, ans, flag, S } = exam, running = view === 'test' || view === 'confirm';
+  const top = `<div class="qtop xtop"><h2>${esc(x.title)}</h2><div class="chips">${running ? `<span class="xclock" id="xclock" role="timer"></span>` : ''}<button type="button" data-qclose="1">${running ? 'Leave (clock keeps running)' : 'Close'}</button></div></div>`;
+  let body;
+  if (view === 'intro') {
+    const last = xLog()[exam.n], chs = [...new Set(qs.map(q => q.ch))];
+    body = `<p class="qtext">${qs.length} questions in ${esc(S.quiz.minutes)} minutes, about 3 minutes each.</p>
+      <p class="xnote">${chs.map(c => `${qs.filter(q => q.ch === c).length} from ${esc(chn(c))}`).join(', ')}. You won't see any answers until you submit, and you can change an answer or skip around until then. The exam submits itself when the clock hits zero, and the clock keeps running if you leave this page.</p>
+      <div class="acts"><button class="btn primary" type="button" data-xbegin="1">Start the ${esc(S.quiz.minutes)}-minute clock</button>${last ? `<button class="btn" type="button" data-xreview="1">Review last attempt (${last.score}/${qs.length})</button>` : ''}</div>`;
+  } else if (view === 'test') {
+    const q = qs[i], picked = ans[q.id];
+    body = `${xNav()}<p class="qmeta">Question ${i + 1} of ${qs.length} · <span id="xpace"></span></p><p class="qtext">${qfig(q.q)}</p>
+      <ol>${q.choices.map((c, k) => `<li><button class="choice${picked === k ? ' sel' : ''}" type="button" data-xpick="${k}" aria-pressed="${picked === k}"><span class="n">${'ABCD'[k]}</span><span>${qfig(c)}</span></button></li>`).join('')}</ol>
+      <div class="acts"><button class="btn" type="button" data-xgo="${i - 1}"${i ? '' : ' disabled'}>Previous</button>${i + 1 < qs.length ? `<button class="btn primary" type="button" data-xgo="${i + 1}">Next</button>` : ''}<button class="btn" type="button" data-xflag="1" aria-pressed="${!!flag[q.id]}">${flag[q.id] ? 'Unmark' : 'Mark for review'}</button><button class="btn${i + 1 < qs.length ? '' : ' primary'}" type="button" data-xconfirm="1">Finish exam</button></div>`;
+  } else if (view === 'confirm') {
+    const list = t => t.length ? t.join(', ') : 'none';
+    const blank = qs.flatMap((q, k) => ans[q.id] == null ? [k + 1] : []), marked = qs.flatMap((q, k) => flag[q.id] ? [k + 1] : []);
+    body = `<p class="qtext">Submit for scoring?</p><p class="xnote">Answered ${qs.length - blank.length} of ${qs.length}. Blank: ${list(blank)}. Marked: ${list(marked)}.</p>${xNav()}
+      <div class="acts"><button class="btn primary" type="button" data-xsubmit="1">Submit for scoring</button><button class="btn" type="button" data-xgo="${i}">Keep working</button></div>`;
+  } else body = xResult();
+  $('#quiz').innerHTML = top + body;
+  xTick();
+}
+function xTick() {
+  if (!exam || (exam.view !== 'test' && exam.view !== 'confirm')) return;
+  const left = (exam.deadline - Date.now()) / 1000, c = $('#xclock'), p = $('#xpace');
+  if (left <= 0) return xSubmit();
+  if (c) { c.textContent = fmt(Math.ceil(left)); c.classList.toggle('low', left < 300); }
+  if (p) p.textContent = `pace: question ${xPace()} by now`;
+}
+setInterval(xTick, 1000);
 function fileBtn(f) {  // a subject's extra download (a cheat sheet): same rules as the guide's button
   if (dl) return `<button class="btn" type="button" data-act="savefile" data-path="${esc(f.path)}" data-name="${esc(f.title)}">Save: ${esc(f.title)}</button>`;
   if (!window.claude) return `<a class="btn" href="${esc(f.path)}" target="_blank" rel="noopener">${esc(f.title)}</a>`;
@@ -529,6 +719,7 @@ function open(stem, t, play) {
   }
   const same = cur && cur.stem === e.stem;
   cur = e;
+  quizBar();
   store.set(sk('last'), e.stem);
   if (!same) {
     closeCheckpoint(false);
@@ -671,6 +862,8 @@ function tick() {
     && cpList(cur).find(c => prevT < c.t && c.t <= t && !isDone(c.id));
   prevT = t;
   if (hit) openCheckpoint(hit);
+  const cap = v === yt && capTrack.mode === 'showing' && (cur.cues || []).find(c => c[0] <= t && t < c[1]);
+  $('#ytcap').textContent = cap ? cap[2] : '';
   const head = $('#head');
   if (head) head.style.left = `calc(${(100 * t / T).toFixed(3)}% - 1px)`;
   const ch = cur.chapters || [];
@@ -702,13 +895,18 @@ onBoth('ended', () => {
   store.set('pos:' + cur.stem, 0);
   store.set('seen:' + cur.stem, 1);
   renderShelf();
-  const nx = neighbor(1);
-  if (!nx) return;
+  const nx = neighbor(1), n = epQs(cur.stem).length;  // practice this video first, when it has questions
+  const pr = document.createElement('button');
+  pr.className = 'next'; pr.type = 'button'; pr.style.margin = '0 6px 6px';
+  pr.textContent = `Practice: ${n} questions on this video`;
+  pr.addEventListener('click', () => { overlay(null); quizStart('ep'); });
+  if (!nx) { if (n) overlay(null, pr); return; }
   const b = document.createElement('button');
   b.className = 'next'; b.type = 'button';
   b.textContent = `Next: ${label(nx)} · ${nx.title}`;
   b.addEventListener('click', () => open(nx.stem, 0, true));
   overlay(null, b);
+  if (n) $('.vov').prepend(pr);
 });
 $('#shelf').addEventListener('click', ev => { const b = ev.target.closest('.card'); if (b) open(b.dataset.stem, null, true); });
 $('#ch').addEventListener('click', ev => {
@@ -732,6 +930,46 @@ $('#tl').addEventListener('click', ev => {
 });
 $('#txb').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && cues) seek(cues[+b.dataset.i].a); });
 $('#tx').addEventListener('toggle', () => { if ($('#tx').open) loadTranscript(); });
+$('#qbar').addEventListener('click', ev => {
+  const x = ev.target.closest('[data-xopen]');
+  if (x) xOpen(+x.dataset.xopen);
+  else if (ev.target.closest('[data-qopen]')) quizStart('all');
+  else if (ev.target.closest('[data-qep]')) quizStart('ep');
+});
+$('#quiz').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.xpick != null) xPick(+b.dataset.xpick);
+  else if (b.dataset.xgo != null) xGo(+b.dataset.xgo);
+  else if (b.dataset.xflag) xFlag();
+  else if (b.dataset.xconfirm) { exam.view = 'confirm'; xDraw(); }
+  else if (b.dataset.xsubmit) xSubmit();
+  else if (b.dataset.xbegin || b.dataset.xretake) { exam.view === 'result' ? (exam.view = 'intro', xDraw()) : xBegin(); }
+  else if (b.dataset.xreview) { exam.res = xLog()[exam.n]; exam.view = 'result'; xDraw(); }
+  else if (b.dataset.qclose) { quizClose(); quizBar(); }
+  else if (b.dataset.qpick != null) quizPick(+b.dataset.qpick);
+  else if (b.dataset.qnext) { quiz.i++; quizNext(); }
+  else if (b.dataset.qfilter) quizStart(b.dataset.qfilter);
+  else if (b.dataset.qwatch) { const stem = b.dataset.qwatch; quizClose(); open(stem, 0, true); try { $('.stage').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { } }
+});
+document.addEventListener('keydown', ev => {  // during an exam: 1-4 or A-D answer, arrows move, M marks; Esc does nothing, so a stray key can't leave the test
+  if (!exam || ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
+  ev.stopPropagation();
+  if (exam.view !== 'test') return;
+  const k = ev.key.toLowerCase();
+  if (/^[1-4]$/.test(k)) xPick(+k - 1);
+  else if (/^[a-d]$/.test(k)) xPick(k.charCodeAt(0) - 97);
+  else if (k === 'arrowright') xGo(exam.i + 1);
+  else if (k === 'arrowleft') xGo(exam.i - 1);
+  else if (k === 'm') xFlag();
+}, true);
+document.addEventListener('keydown', ev => {  // while the quiz is open: 1-4 answer, Enter next, Esc close; the video's keys rest
+  if (!quiz || ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
+  ev.stopPropagation();
+  if (/^[1-9]$/.test(ev.key)) quizPick(+ev.key - 1);
+  else if (ev.key === 'Enter' && quiz.picked != null) { ev.preventDefault(); quiz.i++; quizNext(); }
+  else if (ev.key === 'Escape') quizClose();
+}, true);
 document.addEventListener('keydown', ev => {
   if (ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || !cur) return;
   const k = ev.key.toLowerCase();
@@ -756,6 +994,8 @@ function setTab(slug, quiet) {  // quiet: the caller opens a video itself
   VIDS = ALL.filter(e => e.subject === slug);
   store.set('tab', slug);
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === slug)));
+  quizClose();
+  quizBar();
   meta();
   if (!quiet) open(store.get(sk('last'), VIDS[0] && VIDS[0].stem), null, false);
 }
@@ -787,5 +1027,3 @@ if ((ALL.some(guideOf) || SUBJ.some(x => (x.files || []).length)) && window.clau
 chatInit();
 if (!fromHash()) open(store.get(sk('last'), VIDS[0] && VIDS[0].stem), null, false);
 </script>
-  const cap = v === yt && capTrack.mode === 'showing' && (cur.cues || []).find(c => c[0] <= t && t < c[1]);
-  $('#ytcap').textContent = cap ? cap[2] : '';
