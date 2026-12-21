@@ -15,6 +15,10 @@ Parse the topic and flags; plain-language equivalents count ("with a problem set
   ("with a guide", "workbook", "make it active"). Read `guide.md`.
 - `--minutes N`: target length, default 10. `--out DIR`: project folder, default `~/Movies/Explainers/<topic-slug>`.
 The final render is always 1080p30.
+- **Continuing**: if the request is a project folder that already has a BRIEF.md ("continue <P>"), the brief is
+  written and approved. Read it and `<P>/HANDOFF.md` if there is one, skip steps 1 to 3, and run steps 4 to 6 for the
+  first episode with no `out/epNN.mp4` (a single video: for the whole brief). Change the brief only where a scene
+  can't be built as written, and say so.
 
 The toolkit is the `mtk` Python package (source `~/Code/ManimToolkit`, installed in `~/.venvs/manim`) and the
 `mtk` command. **`API.md` in this skill's folder is the complete scene-writing reference**: read it before
@@ -252,6 +256,11 @@ Fixing usually means more beats at the crux and fewer elsewhere, so rebalance th
 more (only changed lines are re-voiced). Series over ~30 minutes: one reviewer per episode, each told that it has
 watched the earlier episodes.
 
+**Stop for the user's go-ahead before any scene exists**, unless they asked for an unattended run. Show them the
+title, the scene list with lengths, and where to read the script (`cd <P> && mtk script BRIEF.md`), and ask for
+changes. A change now is an edit to the brief; the same change after step 4 costs a full scene-agent round per scene
+it touches.
+
 Shared objects: if a visual appears in more than one scene (a graph, a figure, a solver, the hook's table that
 returns at the end), write `$P/<topic>.py` before spawning: `from mtk import *`, the builders, the asserted facts,
 a docstring listing its API, under ~150 lines. `mtk brief` prints every shared module's docstring to each scene
@@ -259,9 +268,21 @@ agent, so they all build from the same pieces.
 
 ## 4. Write the scenes: one agent per scene, all at once
 
+**Hand off first, when it pays.** The brief decides the video's quality and is about a twentieth of a coordinator's
+cost. The rest is steps 4 to 6: a few hundred turns of spawning, checking and forwarding fixes, each re-reading the
+whole session, and Opus does them as well as any model. So if the video is a series, or this session runs on a model
+above Opus, stop here, once the brief has the user's go-ahead and any shared module is written:
+- write `<P>/HANDOFF.md`: what the user asked for that the brief doesn't say (where it's published and how, the
+  voice, their notes on taste), in under 30 lines;
+- ask the user to start a fresh session on Opus with `/manim-explainer:video continue <P>`, one per episode: when
+  Episode N is uploaded, that session stops and asks for the next one the same way.
+
+A single video in a session already on Opus carries straight on.
+
 Spawn one general-purpose agent per scene, all in one message, on Opus 5.5 with extended thinking: pass
-`model: "opus"` and `effort: "high"` to every scene agent, and `effort: "xhigh"` to the hook scene and the
-mind-blow reveal (the scenes that make or break the video). This skill asks for those settings explicitly.
+`model: "opus"` and `effort: "medium"` to every scene agent, and `effort: "xhigh"` to the hook scene and the
+mind-blow reveal (the scenes that make or break the video). Medium is measured: a third fewer writer tokens than
+high with no more defects, while low and Sonnet cost more in fixes than they save. This skill asks for those settings explicitly.
 Prompt, verbatim:
 > Write scene S0k of the video in `<P>` as `<P>/s0k_<name>.py`. First read `<skill dir>/API.md` (the complete
 > reference; its loop and token rules are mandatory), then run `cd <P> && mtk brief BRIEF.md S0k` for your

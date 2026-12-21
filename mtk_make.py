@@ -138,7 +138,7 @@ def writers(a, st):
                         f"{name.lower()}.py. The reference in your system prompt is complete; its loop and token rules "
                         f"are mandatory. Your brief, from `mtk brief BRIEF.md {short}`:\n\n"
                         f"{run('brief', 'BRIEF.md', short)[0]}\n\nRead nothing else. Report in at most 8 lines.",
-                        "xhigh" if i == 0 else "high")  # the hook makes or breaks the video
+                        "xhigh" if i == 0 else "medium")  # the hook makes or breaks the video
         with lock:
             st["sessions"][name] = sid
         save(st)

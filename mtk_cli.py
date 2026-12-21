@@ -678,10 +678,16 @@ def episodes(a):
         total = dur(full)
         cap = min(a.max_mb, a.mb_per_min * total / 60 if a.mb_per_min else a.max_mb) * 1e6
         web = Path("web") / f"{g['stem']}.mp4"
-        for crf in range(a.crf, 52, 2):  # up to x264's max (51): a 17-min 1080p episode needed 42 to fit 14.5 MB
+        # a 17-min 1080p episode needed crf 42 to fit 14.5 MB; past crf 44 1080p looks worse than 720p, so a
+        # longer episode drops to 720p and climbs to x264's max (51) only if it must
+        tries = [(crf, None) for crf in range(a.crf, 45, 2)] + [(crf, 720) for crf in range(max(a.crf, 34), 52, 2)]
+        # narration at 64 kbit/s is 11.4 MB for 24 min, more than the video: give audio at most ~45% of the cap
+        ab = int(min(64, max(32, 0.45 * cap * 8 / total / 1000)))
+        for crf, h in tries:
             subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(full), "-c:v", "libx264",
                             "-preset", "slow", "-tune", "animation", "-crf", str(crf), "-pix_fmt", "yuv420p",
-                            "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-movflags", "+faststart", str(web)], check=True)
+                            *(["-vf", f"scale=-2:{h}"] if h else []),
+                            "-c:a", "aac", "-b:a", f"{ab}k", "-ac", "1", "-movflags", "+faststart", str(web)], check=True)
             if web.stat().st_size < cap:
                 break
         size = web.stat().st_size
@@ -703,7 +709,7 @@ def episodes(a):
                               chapters=[{"t": round(t, 1), "label": g["labels"][s], "scene": s} for t, _, s in chapters])
         over = "  OVER THE CAP" if size >= cap else ""
         print(f"{g['stem']} {g['title']}: {total / 60:.2f} min, {len(chapters)} chapters, web {size / 1e6:.1f} MB "
-              f"at crf {crf}{over}")
+              f"at crf {crf}{f' {h}p' if h else ''}, audio {ab}k{over}")
     mpath.write_text(json.dumps(sorted(man.values(), key=lambda e: (e["kind"], e["n"])), indent=1, ensure_ascii=False))
     print(f"{mpath}: {len(man)} videos, {sum(e['duration'] for e in man.values()) / 60:.1f} min")
 

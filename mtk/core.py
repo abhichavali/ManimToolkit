@@ -11,6 +11,8 @@ import json
 import os
 import re
 import subprocess
+import fcntl
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -284,6 +286,7 @@ STYLE = ("warm, clear teacher talking one-on-one with a curious student; convers
 RATE = 24000  # response is raw PCM s16le, mono, 24 kHz
 KEY_FILE = Path.home() / ".config/manim-explainer/openrouter_key"
 _QUOTA = {"out": False}
+_TTS_SLOTS = threading.Lock()  # one request at a time: OpenRouter refuses overlapping ones with a 402 in_flight
 
 
 def audio_dir():
@@ -315,7 +318,7 @@ def _say_fallback(text, h):
         tmp.rename(out)
     if not _QUOTA.get("warned"):
         _QUOTA["warned"] = True
-        why = "MTK_TTS=say" if os.environ.get("MTK_TTS") == "say" else "OpenRouter key limit reached"
+        why = "MTK_TTS=say" if os.environ.get("MTK_TTS") == "say" else _QUOTA.get("why", "OpenRouter refused the request")
         print(f"LINT TTS: {why}; using the macOS draft voice (re-render with the real voice before shipping)",
               flush=True)
     return out
@@ -340,14 +343,18 @@ def tts(text, voice=None, style=None):
         pcm = None
         for attempt in range(8):
             try:
-                pcm = urllib.request.urlopen(req, timeout=180).read()
+                # the file lock holds across processes too (a voice run next to scene checks), not just threads
+                with _TTS_SLOTS, open(KEY_FILE.parent / "tts.lock", "w") as lk:
+                    fcntl.flock(lk, fcntl.LOCK_EX)
+                    pcm = urllib.request.urlopen(req, timeout=180).read()
                 break
             except urllib.error.HTTPError as e:
-                if e.code == 402 and b"in_flight" in (e.read() or b"") and attempt < 7:
+                said = e.read() or b""
+                if e.code == 402 and b"in_flight" in said and attempt < 7:
                     time.sleep(5 * (attempt + 1))  # low balance caps parallel requests: wait for others to settle
                     continue
                 if e.code in (402, 403):  # key or account spending limit: retrying won't help
-                    _QUOTA["out"] = True
+                    _QUOTA.update(out=True, why=f"OpenRouter said {e.code}: {said[:200].decode('utf8', 'replace')}")
                     break
                 if attempt >= 3:
                     raise
