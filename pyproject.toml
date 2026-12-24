@@ -3,21 +3,20 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mtk"
-version = "0.3.0"
-description = "Manim toolkit for narrated 3Blue1Brown-style explainer videos (look, TTS beats, lint, storyboards)"
-requires-python = ">=3.10"
-dependencies = ["manim>=0.19", "numpy", "pillow"]
+name = "ltk"
+version = "1.0.0"
+description = "3Blue1Brown-style narrated math videos, written by agents: GPU-rendered, word-synced, no Manim, no LaTeX"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "sympy", "pillow", "skia-python>=138", "moderngl", "av>=14", "mini-racer", "neutts==2.0.*"]
 
 [project.optional-dependencies]
 chat = ["anthropic>=2"]
 
 [project.scripts]
-mtk = "mtk_cli:main"
+ltk = "ltk.cli:main"
 
 [tool.setuptools]
-packages = ["mtk"]
-py-modules = ["mtk_cli", "mtk_serve", "mtk_make"]
+packages = ["ltk"]
 
 [tool.setuptools.package-data]
-mtk = ["site/*.html", "site/*.sty", "site/*.tex"]
+ltk = ["assets/**/*"]

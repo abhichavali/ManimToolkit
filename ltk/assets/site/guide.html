@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<script>try { document.documentElement.dataset.look = localStorage.getItem('ltk:theme') || 'black'; } catch (e) { }</script>
+<style>
+/*FONTS*/
+/*THEMES*/
+/* A handout: reads like a page on screen, prints clean. Checkpoints never split across pages. */
+@page { margin: 2cm; }
+body { max-width: 42em; position: relative; margin: 0 auto; padding: 64px 1.2em 3em; background: var(--paper); color: var(--ink); font: 18px/1.5 var(--type); }
+.look { right: 1.2em; }
+a { color: inherit; }
+h1 { font-size: 1.8em; font-weight: 400; line-height: 1.2; margin: 0 0 .6em; }
+h2 { font-size: 1.3em; margin: 1.8em 0 .5em; }
+h3 { font-size: 1.05em; margin: 1.2em 0 .3em; }
+svg.tex { fill: currentColor; overflow: visible; max-width: 100%; }
+.display { display: block; text-align: center; margin: .7em 0; }
+img { max-width: 100%; background: #fff; }
+.id { color: var(--mark); margin-right: .4em; }
+.cp, .back section { break-inside: avoid; margin: 1.6em 0; }
+.cp header { display: flex; align-items: baseline; gap: .3em; }
+.cp time { margin-left: auto; color: var(--soft); font-size: .85em; }
+.box { border: 1px solid var(--soft); padding: .3em .5em; box-sizing: border-box; color: var(--soft); font-size: .8em; }
+.back { border-top: 1px solid var(--rule); margin-top: 3em; }
+@media print { body { margin: 0; padding: 0; max-width: none; font-size: 11pt; } .back { break-before: page; border: 0; margin: 0; } }
+</style>
+<details class="look" id="look"></details>
+<h1>{{HEADING}}</h1>
+{{BODY}}
+<script>
+/*LOOK*/
+</script>
+</html>

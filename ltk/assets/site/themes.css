@@ -1,0 +1,32 @@
+/* The themes, all dark. A theme is these ten colors; put data-look on any element and it wears that theme, which is how the
+   menu shows each one in its own colors. --mark is the highlighter, and means "you are here". */
+:root, [data-look="black"] { --paper: #000; --ink: #f0f0f0; --soft: #a3a3a3; --rule: #444; --shade: #1c1c1c;
+  --mark: #ffee00; --on-mark: #111; --good: #83c167; --bad: #fc6255; }
+[data-look="chalkboard"] { --paper: #17281f; --ink: #f0f3e8; --soft: #a9baaa; --rule: #47604f; --shade: #21372b;
+  --mark: #f9e784; --on-mark: #14231b; --good: #a5dc8c; --bad: #ff9d88; }
+[data-look="blueprint"] { --paper: #0f2c57; --ink: #edf4ff; --soft: #a9c2e4; --rule: #40629a; --shade: #183a6b;
+  --mark: #a5e6ff; --on-mark: #0a2145; --good: #96e6a6; --bad: #ffa59c; }
+[data-look="darkroom"] { --paper: #1e0504; --ink: #ffcfc4; --soft: #cf8b7d; --rule: #6a271f; --shade: #300b08;
+  --mark: #ff5238; --on-mark: #1a0303; --good: #d3dd8c; --bad: #ff8371; }
+[data-look="aubergine"] { --paper: #251330; --ink: #f7ecfb; --soft: #c1a6cd; --rule: #60406f; --shade: #331d40;
+  --mark: #ff9fd8; --on-mark: #260b21; --good: #a6e09a; --bad: #ff9a90; }
+[data-look="walnut"] { --paper: #221812; --ink: #f5eade; --soft: #c0aa92; --rule: #604a36; --shade: #30241b;
+  --mark: #ffb54c; --on-mark: #1e1107; --good: #b5d982; --bad: #ff9079; }
+:root { --type: "LTK Roman", "Latin Modern Roman", "CMU Serif", Georgia, serif; color-scheme: dark; }
+
+.look { position: absolute; top: 14px; right: 0; z-index: 5; }
+.look summary { list-style: none; cursor: pointer; padding: 4px 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.look summary::-webkit-details-marker { display: none; }
+.look fieldset { position: absolute; right: 0; top: calc(100% + 4px); width: 216px; margin: 0; padding: 0; border: 1px solid var(--ink); background: var(--paper); }
+.look legend { float: left; width: 100%; padding: 9px 14px 8px; color: var(--soft); }
+.look label { clear: both; display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 14px;
+  background: var(--paper); color: var(--ink); cursor: pointer; }
+.look input { position: absolute; opacity: 0; pointer-events: none; }
+.look span { padding: 0 5px; margin-left: -5px; }
+.look label::after { content: ""; width: 30px; height: 12px; background: var(--mark); }
+.look label:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.look input:checked + span { background: var(--mark); color: var(--on-mark); text-decoration: none; }
+.look label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
+
+@media print { :root, [data-look] { --paper: #fff; --ink: #111; --soft: #555; --rule: #ccc; --shade: #eee; --mark: #8a5f00; --on-mark: #fff; --good: #1e7a34; --bad: #b3261e; }
+  .look { display: none; } }

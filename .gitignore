@@ -1,5 +1,8 @@
-media/
-audio/
+.venv/
+.ltk/
+out/
 __pycache__/
 *.egg-info/
 .claude/
+.DS_Store
+web/

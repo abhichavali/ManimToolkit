@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LTK</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #131313; --raise: #1e1e1e; --lit: #2d2d2d; --line: #2a2a2a;
+  --text: #dcdcdc; --dim: #979797; --faint: #6e6e6e; --accent: #f0a63c;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 288px;
+  background: var(--bg); color: var(--text); overflow: hidden;
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+button, select { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; }
+button { cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+[hidden] { display: none !important; }
+
+#stage { background: #000; display: grid; place-items: center; container-type: size; position: relative; }
+#stage canvas { display: block; width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
+#blank { position: absolute; color: var(--dim); }
+
+aside { border-left: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; }
+#file { padding: 12px 14px 11px; border-bottom: 1px solid var(--line); }
+#file b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#status { color: var(--dim); }
+#scenes { list-style: none; padding: 6px 0; }
+#scenes button { display: flex; gap: 10px; width: 100%; padding: 4px 14px; text-align: left; color: var(--dim); border-radius: 0; }
+#scenes button:focus-visible { outline-offset: -2px; }
+#scenes button:hover { color: var(--text); background: var(--raise); }
+#scenes .on { color: var(--text); background: var(--raise); }
+#scenes span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#scenes span:last-child { font-variant-numeric: tabular-nums; color: var(--faint); }
+#scenes .on span:last-child { color: var(--dim); }
+
+#errors { border-bottom: 1px solid var(--line); }
+#errors > p { padding: 10px 14px 0; color: var(--dim); }
+#errors article { padding: 10px 14px 12px; }
+#errors article + article { border-top: 1px solid var(--line); }
+#errors h2 { font-size: 13px; font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
+#errors .at { color: var(--dim); margin-top: 2px; overflow-wrap: anywhere; }
+#errors .msg { margin-top: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+#errors ol { list-style: none; padding: 6px 0; margin: 8px 0; background: #0c0c0c; border-radius: 4px; font: 11px/1.6 var(--mono); }
+#errors li { display: flex; gap: 8px; padding: 0 8px; color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+#errors li i { font-style: normal; color: var(--faint); min-width: 2.4em; text-align: right; }
+#errors li.bad { color: var(--text); background: #352812; }
+#errors li.bad i { color: var(--accent); }
+#errors summary, #errors article button { color: var(--dim); cursor: pointer; padding: 0; }
+#errors summary:hover, #errors article button:hover { color: var(--text); }
+#errors pre { font: 11px/1.5 var(--mono); color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+
+#deck { grid-column: 1 / -1; border-top: 1px solid var(--line); padding: 0 14px 10px; }
+#line { height: 60px; display: flex; align-items: center; font-size: 17px; line-height: 1.35; color: var(--faint); }
+#line p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 110ch; }
+#line span { cursor: pointer; }
+#line .said { color: #c4c4c4; }
+#line .now { color: var(--accent); }
+
+#time { position: relative; height: 46px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+#blocks div { position: absolute; top: 0; height: 26px; border-right: 1px solid var(--bg); background: var(--raise); color: var(--dim);
+  font-size: 11.5px; line-height: 26px; padding: 0 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#blocks div.on { background: var(--lit); color: var(--text); }
+#blocks i { position: absolute; top: 31px; height: 5px; background: #474747; border-right: 1px solid var(--bg); min-width: 2px; }
+#blocks i.on { background: #8d8d8d; }
+#head, #ghost { position: absolute; top: 0; height: 40px; width: 1px; pointer-events: none; }
+#head { background: var(--accent); width: 2px; margin-left: -1px; }
+#ghost { background: #757575; }
+#ghost b { position: absolute; bottom: 100%; margin-bottom: 4px; left: 0; transform: translateX(var(--shift, -50%)); white-space: nowrap; font-weight: 400; font-size: 12px;
+  background: var(--lit); color: var(--text); padding: 2px 7px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+
+#bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#bar button, #bar select { height: 28px; padding: 0 8px; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; }
+#bar button:hover, #bar select:hover { color: var(--text); background: var(--raise); }
+#bar svg { width: 16px; height: 16px; fill: currentColor; }
+#bar #play { color: var(--text); width: 36px; }
+#clock { margin-left: 10px; font-variant-numeric: tabular-nums; min-width: 17ch; }
+#clock span, #count { color: var(--dim); }
+#count { font-variant-numeric: tabular-nums; margin-right: auto; }
+#bar .set { display: flex; }
+#bar .set button[aria-pressed=true] { color: var(--text); background: var(--lit); }
+#bar .set button:first-child { border-radius: 4px 0 0 4px; }
+#bar .set button:last-child { border-radius: 0 4px 4px 0; }
+#bar #ref { font: 12px var(--mono); color: var(--text); background: var(--raise); min-width: 22ch; padding: 0 10px; margin-left: 6px; }
+#bar #ref:hover { background: var(--lit); }
+
+dialog { margin: auto; background: var(--raise); color: var(--text); border: 1px solid #3a3a3a; border-radius: 8px; padding: 18px 22px; }
+dialog::backdrop { background: #0009; }
+dl { display: grid; grid-template-columns: auto auto; gap: 5px 22px; }
+dt { font: 12px/1.6 var(--mono); color: var(--dim); }
+
+@media (max-width: 860px) {
+  body { grid-template: minmax(0, 1fr) auto minmax(0, 32vh) / minmax(0, 1fr); }
+  aside { grid-row: 3; border-left: 0; border-top: 1px solid var(--line); }
+  #line { font-size: 15px; }
+}
+</style>
+
+<main id="stage"><canvas id="view" width="960" height="540" aria-label="Video frame"></canvas><p id="blank">Loading…</p></main>
+
+<aside>
+  <header id="file"><b id="name">LTK</b><div id="status" role="status"></div></header>
+  <section id="errors" aria-label="Errors" hidden></section>
+  <nav aria-label="Scenes"><ol id="scenes"></ol></nav>
+</aside>
+
+<section id="deck" aria-label="Player">
+  <div id="line"><p></p></div>
+  <div id="time" role="slider" tabindex="0" aria-label="Playhead" aria-valuemin="0">
+    <div id="blocks"></div><div id="ghost" hidden><b></b></div><div id="head"></div>
+  </div>
+  <div id="bar">
+    <button id="back" title="Back one frame (,)" aria-label="Back one frame"><svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg></button>
+    <button id="play" title="Play or pause (Space)" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button id="on" title="Forward one frame (.)" aria-label="Forward one frame"><svg viewBox="0 0 16 16"><path d="M11 3h2v10h-2zM3 3l7 5-7 5z"/></svg></button>
+    <div id="clock">0:00.00 <span>/ 0:00.00</span></div>
+    <div id="count" title="Frames of the preview, 30 a second">frame 0</div>
+    <select id="speed" title="Playback speed" aria-label="Playback speed">
+      <option value=".25">0.25×<option value=".5">0.5×<option value="1" selected>1×<option value="1.5">1.5×<option value="2">2×<option value="4">4×
+    </select>
+    <div class="set" role="group" aria-label="Picture size">
+      <button id="light" title="960 pixels wide: smooth playback (Q)">Light</button><button id="full" title="1920 pixels wide: as it will render (Q)">Full</button>
+    </div>
+    <button id="sound" title="Sound (M)"></button>
+    <button id="ref" title="Copy this moment's name for the agent (C)">copy</button>
+    <button id="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+  </div>
+</section>
+
+<dialog id="keys"><dl>
+  <dt>Space, K</dt><dd>Play or pause, pause</dd>
+  <dt>J, L</dt><dd>Play backwards, forwards; again for faster</dd>
+  <dt>← →</dt><dd>One second; with Shift, five</dd>
+  <dt>, .</dt><dd>One frame</dd>
+  <dt>↑ ↓</dt><dd>Previous, next scene</dd>
+  <dt>[ ]</dt><dd>Previous, next narration line</dd>
+  <dt>Home, End</dt><dd>Start, end</dd>
+  <dt>C</dt><dd>Copy this moment's name</dd>
+  <dt>Q, M, F</dt><dd>Picture size, sound, full screen</dd>
+  <dt>R</dt><dd>Load the file again</dd>
+  <dt>Shift + drag</dt><dd>Scrub ten times finer</dd>
+</dl></dialog>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const FPS = 30          // the grid that previewed frames sit on
+const AHEAD = 12        // frames to have ready while playing
+const LANES = 3         // frame requests at once (a browser allows 6 connections; sound and events need theirs)
+const me = Math.random().toString(36).slice(2)
+const view = $('view'), pen = view.getContext('2d', { alpha: false }), audio = $('audio')
+const store = { get: k => { try { return localStorage.getItem('ltk.' + k) } catch { return null } },
+                set: (k, v) => { try { localStorage.setItem('ltk.' + k, v) } catch {} } }
+
+let vid = null          // the version on show: {v, duration, scenes: [{name, start, duration, beats}]}
+let t = 0               // the playhead, in video seconds
+let rate = 0            // 0 while paused, negative when playing backwards
+let size = store.get('size') === '1920' ? 1920 : 960
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+const last = () => Math.max(0, Math.ceil(vid.duration * FPS - 1e-3) - 1)
+const at = x => clamp(Math.floor(x * FPS + 1e-3), 0, last())      // time -> frame
+const clock = x => Math.floor(x / 60) + ':' + (Math.floor(x % 60 * 100) / 100).toFixed(2).padStart(5, '0')
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+function where(x) {     // video time -> its scene, and the time in that scene
+  let i = vid.scenes.length - 1
+  while (i > 0 && vid.scenes[i].start > x + 1e-6) i--
+  return { i, s: vid.scenes[i], o: Math.max(0, x - vid.scenes[i].start) }
+}
+const refAt = x => { const { s, o } = where(x); return s.name + '@' + +o.toFixed(2) }
+
+// ---------------------------------------------------------------- frames
+// A new epoch tells the server that everything asked for before it is no longer wanted.
+let epoch = 0, flying = 0
+let wanted = false, order = 0, drawn = 0                          // paused: only the newest frame matters
+let ready = new Map(), next = null, showing = null                // playing: frames waiting for their time
+let cost = 15, wait = 40                                          // ms per frame, ms from asking to having
+let painted = 0, since = 0, fps = 0
+
+async function fetchFrame(i, ep) {
+  const r = await fetch(`/frame?v=${vid.v}&t=${(i / FPS).toFixed(4)}&w=${size}`, { headers: { 'X-Client': me, 'X-Epoch': ep } })
+  if (r.status === 200) return createImageBitmap(await r.blob())
+  if (r.status === 500) drawError(await r.json())
+  return null
+}
+function paint(b) {
+  if (view.width !== b.width || view.height !== b.height) { view.width = b.width; view.height = b.height }
+  pen.drawImage(b, 0, 0)
+  $('blank').hidden = true
+}
+function still() {
+  if (!vid || rate) return
+  if (flying >= 2) { wanted = true; return }
+  wanted = false
+  const n = ++order
+  flying++
+  fetchFrame(at(t), ++epoch).then(b => {
+    if (!b) return
+    if (!rate && n > drawn) { drawn = n; paint(b) }
+    b.close()
+  }).catch(() => {}).finally(landed)
+}
+function landed() { flying--; if (wanted && !rate) still() }
+
+async function ask(i) {
+  const ep = epoch, depth = ++flying, t0 = performance.now()
+  let b = null
+  try { b = await fetchFrame(i, ep) } catch {}
+  landed()
+  if (ep !== epoch) { if (b) b.close(); return }
+  const ms = performance.now() - t0
+  wait += (ms - wait) * .2
+  cost += (ms / depth - cost) * .15
+  if (b) ready.set(i, b)
+}
+function flush() {
+  epoch++
+  for (const b of ready.values()) b.close()
+  ready.clear()
+  next = showing = null
+}
+function playFrames(now) {
+  const d = Math.sign(rate), k = at(t), perMs = FPS * Math.abs(rate) / 1000
+  let best = null
+  for (const i of ready.keys()) if ((k - i) * d >= 0 && (best === null || (i - best) * d > 0)) best = i
+  if (best !== null) {
+    if (showing === null || (best - showing) * d > 0) { paint(ready.get(best)); showing = best; painted++ }
+    for (const [i, b] of ready) if ((best - i) * d >= 0) { b.close(); ready.delete(i) }
+  }
+  if (now - since > 500) { fps = Math.round(painted * 1000 / (now - since)); painted = 0; since = now }
+  if (document.hidden) return
+  const stride = Math.max(1, Math.ceil(cost * perMs))             // too slow for every frame: ask for every 2nd, 3rd...
+  const soon = k + d * Math.ceil(wait * perMs)                    // anything earlier would arrive after its time
+  if (next === null || (next - soon) * d < 0) next = soon
+  while (flying < LANES && (next - soon) * d <= AHEAD * stride && next >= 0 && next <= last()) { ask(next); next += d * stride }
+}
+
+// ---------------------------------------------------------------- time
+let tick = 0, looping = false, sounding = false                   // sounding: the narration is the clock
+
+function play(r) {
+  if (!vid) return
+  if (r > 0 && at(t) >= last()) t = 0
+  flush()
+  rate = r
+  tick = since = performance.now()
+  painted = fps = 0
+  sounding = r > 0 && r <= 4 && !audio.error
+  if (sounding) {
+    audio.playbackRate = r
+    if (Math.abs(audio.currentTime - t) > .02) audio.currentTime = t
+    audio.play().catch(e => { if (e.name !== 'AbortError') sounding = false })
+  } else audio.pause()
+  if (!looping) { looping = true; requestAnimationFrame(loop) }
+  readout()
+}
+function pause() {
+  if (rate) { rate = 0; flush(); t = at(t) / FPS }
+  audio.pause()
+  still()
+  readout()
+}
+function loop(now) {
+  if (!rate) { looping = false; return }
+  const dt = Math.max(0, now - tick) / 1000
+  tick = now
+  if (!sounding) t += dt * rate
+  else if (audio.readyState >= 3 && !audio.seeking) {
+    t += dt * rate
+    const off = audio.currentTime - t                             // currentTime moves in small jumps: follow it smoothly
+    t = Math.abs(off) > .12 ? audio.currentTime : t + off * .1
+  }
+  if (t >= vid.duration || t < 0) { t = clamp(t, 0, last() / FPS); pause() }
+  else { playFrames(now); readout() }
+  requestAnimationFrame(loop)
+}
+function seek(x) {
+  if (!vid) return
+  t = at(clamp(x, 0, vid.duration)) / FPS
+  if (rate) play(rate); else { still(); readout() }
+}
+const toggle = () => rate ? pause() : play(+$('speed').value)
+function step(n) { if (vid) { if (rate) pause(); seek((at(t) + n) / FPS + 1e-4) } }
+function shuttle(d) { play(Math.sign(rate) === d ? clamp(rate * 2, -8, 8) : d) }
+function hop(n) {       // scenes; going back first returns to the start of this one
+  if (!vid) return
+  const { i, s, o } = where(t)
+  if (n < 0 && o > 1) return seek(s.start)
+  seek(i + n >= vid.scenes.length ? vid.duration : vid.scenes[Math.max(0, i + n)].start)
+}
+function hopLine(n) {
+  if (!vid) return
+  const all = vid.scenes.flatMap(s => s.beats.map(b => s.start + b.t0))
+  const x = n > 0 ? all.find(b => b > t + .04) : all.filter(b => b < t - .6).pop()
+  if (x !== undefined) seek(x + .5 / FPS)
+}
+
+// ---------------------------------------------------------------- what the page says
+let beat = null, words = [], seen = {}
+function put(id, text) { if (seen[id] !== text) { seen[id] = text; $(id).textContent = text } }
+
+function readout() {
+  if (!vid) return
+  const { i, s, o } = where(t), n = at(t)
+  const [a, b] = $('clock').childNodes
+  a.data = clock(t) + ' '
+  b.textContent = '/ ' + clock(vid.duration)
+  put('count', 'frame ' + n + (rate && fps ? ` · ${fps} fps` : '') + (Math.abs(rate) > 0 && rate !== 1 ? ` · ${rate}×` : ''))
+  if (!copied) put('ref', refAt(n / FPS))
+  $('head').style.left = 100 * t / vid.duration + '%'
+  $('time').setAttribute('aria-valuenow', t.toFixed(2))
+  $('time').setAttribute('aria-valuetext', refAt(t))
+  if (seen.scene !== i) {
+    seen.scene = i
+    document.querySelectorAll('.on').forEach(e => e.classList.remove('on'))
+    $('scenes').children[i].firstChild.classList.add('on')
+    $('scenes').children[i].scrollIntoView({ block: 'nearest' })
+    vid.blocks[i].classList.add('on')
+    seen.tick = null
+  }
+  let cur = null
+  for (const x of s.beats) if (x.t0 <= o + 1e-3) cur = x
+  if (cur !== beat) {
+    beat = cur
+    words = []
+    $('line').firstChild.replaceChildren(...(cur ? cur.text : []).map(p => {
+      if (typeof p === 'string') return document.createTextNode(p)
+      const e = el('span', '', p[0])
+      e.onclick = () => seek(s.start + cur.t0 + p[1] + .5 / FPS)
+      words.push([e, p[1], p[2]])
+      return e
+    }))
+  }
+  if (cur) {
+    if (seen.tick) seen.tick.classList.remove('on')
+    seen.tick = o < cur.t1 ? cur.tick : null
+    if (seen.tick) seen.tick.classList.add('on')
+    const u = o - cur.t0
+    let k = -1
+    words.forEach((w, j) => { if (w[1] <= u + 1e-3) k = j })
+    words.forEach(([e, , end], j) => {
+      const c = j < k || (j === k && u > end + .25) ? 'said' : j === k ? 'now' : ''
+      if (e.className !== c) e.className = c
+    })
+  }
+  const label = rate ? 'Pause' : 'Play'
+  if (seen.play !== label) {
+    seen.play = label
+    $('play').setAttribute('aria-label', label)
+    $('play').querySelector('path').setAttribute('d', rate ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M4 2l10 6-10 6z')
+  }
+}
+
+function build() {      // the timeline and the scene list of a new version
+  seen = {}; beat = undefined; words = []
+  const pc = x => 100 * x / vid.duration + '%', bars = []
+  vid.blocks = vid.scenes.map(s => {
+    const b = el('div', '', s.name)
+    b.style.left = pc(s.start); b.style.width = pc(s.duration)
+    for (const x of s.beats) {
+      x.tick = el('i')
+      x.tick.style.left = pc(s.start + x.t0); x.tick.style.width = pc(x.t1 - x.t0)
+      bars.push(x.tick)
+    }
+    return b
+  })
+  $('blocks').replaceChildren(...vid.blocks, ...bars)
+  $('scenes').replaceChildren(...vid.scenes.map(s => {
+    const li = el('li'), b = el('button')
+    b.title = s.title
+    b.append(el('span', '', s.name), el('span', '', clock(s.start).slice(0, -3)))
+    b.onclick = () => { seek(s.start); b.blur() }
+    li.append(b)
+    return li
+  }))
+  $('time').setAttribute('aria-valuemax', vid.duration.toFixed(2))
+}
+
+// ---------------------------------------------------------------- errors
+let state = {}, drawErrors = []
+function drawError(e) {
+  if (drawErrors.some(x => x.message === e.message && x.line === e.line)) return
+  drawErrors = [...drawErrors, e].slice(-5)
+  showErrors()
+}
+function showErrors() {
+  const all = [...(state.errors || []), ...drawErrors]
+  const kept = state.errors && state.errors.length && vid && vid.v === state.v
+  $('errors').hidden = !all.length
+  $('errors').replaceChildren(...(kept ? [el('p', '', state.partial ? 'Showing each scene as far as it got.' : 'Showing the last version that loaded.')] : []), ...all.map(e => {
+    const box = el('article'), place = (e.file ? e.file + (e.line ? ':' + e.line : '') : '')
+    const scene = e.scene ? (e.at != null ? `${e.scene}@${e.at}` : e.scene) : ''
+    box.append(el('h2', '', e.type), el('div', 'msg', e.message))
+    if (place || scene) box.append(el('div', 'at', [place, scene && (e.at != null ? 'drawing ' : 'in ') + scene].filter(Boolean).join(', ')))
+    if (e.code.length) {
+      const ol = el('ol')
+      const pad = Math.min(...e.code.filter(c => c[1].trim()).map(c => c[1].search(/\S/)))
+      for (const [n, s] of e.code) {
+        const li = el('li', n === e.line ? 'bad' : '')
+        li.append(el('i', '', n), document.createTextNode(s.slice(pad) || ' '))
+        ol.append(li)
+      }
+      box.append(ol)
+    }
+    const line = (e.code.find(c => c[0] === e.line) || ['', ''])[1].trim()
+    const copy = el('button', '', 'Copy error')
+    copy.onclick = async () => {
+      const ok = await clip([[place, scene && 'in ' + scene].filter(Boolean).join(' '), line && '    ' + line, `${e.type}: ${e.message}`].filter(Boolean).join('\n'))
+      copy.textContent = ok ? 'Copied' : 'Could not copy'
+      setTimeout(() => copy.textContent = 'Copy error', 1200)
+    }
+    if (e.trace) {
+      const d = el('details')
+      d.append(el('summary', '', 'Traceback'), el('pre', '', e.trace))
+      box.append(d)
+    }
+    box.append(copy)
+    return box
+  }))
+}
+
+// ---------------------------------------------------------------- versions
+const events = new EventSource('/events')
+events.onmessage = m => {
+  const was = state
+  state = JSON.parse(m.data)
+  const name = state.path.split('/').pop()
+  $('name').textContent = name
+  document.title = name
+  if (JSON.stringify(was.errors) !== JSON.stringify(state.errors)) showErrors()
+  if (state.v && (!vid || state.v !== vid.v)) take()
+  status()
+}
+events.onerror = () => { $('status').textContent = 'Not connected. Is ltk watch still running?' }
+
+function status() {
+  const bad = state.errors && state.errors.length
+  $('status').textContent = state.loading ? (vid ? 'Loading your changes…' : 'Loading…') : bad ? 'Did not load cleanly'
+    : vid && vid.silent ? `No voice yet for ${vid.silent} of ${vid.lines} lines` : vid ? `${clock(vid.duration).slice(0, -3)}, up to date` : ''
+  if (!vid) $('blank').textContent = state.loading ? 'Loading…' : bad ? 'Nothing to show until the error is fixed.' : ''
+}
+
+async function take() {
+  const v = await (await fetch('/video.json')).json()
+  if (vid && vid.v === v.v) return
+  let x = t
+  if (vid) {            // stay at the same moment of the same scene
+    const { i, s, o } = where(t)
+    const n = v.scenes.find(y => y.name === s.name) || v.scenes[Math.min(i, v.scenes.length - 1)]
+    x = n.start + Math.min(o, Math.max(0, n.duration - 1 / FPS))
+  }
+  const first = !vid, going = rate
+  if (going) { rate = 0; flush(); audio.pause() }
+  vid = v
+  vid.lines = v.scenes.reduce((n, s) => n + s.beats.length, 0)
+  t = at(x + 1e-3) / FPS
+  audio.src = '/audio.wav?v=' + v.v
+  drawErrors = []
+  build(); showErrors(); status()
+  if (first) goHash()
+  if (going) play(going); else { still(); readout() }
+}
+function goHash() {     // http://127.0.0.1:8900/#flipping@12.4
+  const m = decodeURIComponent(location.hash.slice(1)).match(/^(.+)@([\d.]+)$/)
+  const s = m && vid && vid.scenes.find(s => s.name === m[1])
+  if (s) seek(s.start + Math.min(+m[2], s.duration) + 5e-3)
+}
+addEventListener('hashchange', goHash)
+
+// ---------------------------------------------------------------- controls
+let copied = 0
+async function clip(text) {
+  try { await navigator.clipboard.writeText(text); return true } catch {}
+  const a = el('textarea', '', text)                              // when the page is not allowed to use the clipboard
+  document.body.append(a); a.select()
+  const ok = document.execCommand('copy')
+  a.remove()
+  return ok
+}
+async function copyRef() {
+  if (!vid) return
+  const ok = await clip(refAt(at(t) / FPS))
+  clearTimeout(copied)
+  put('ref', ok ? 'Copied' : 'Could not copy')
+  copied = setTimeout(() => { copied = 0; readout() }, 900)
+}
+function setSize(n) {
+  size = n
+  store.set('size', n)
+  $('light').setAttribute('aria-pressed', n === 960)
+  $('full').setAttribute('aria-pressed', n === 1920)
+  cost = n === 960 ? 15 : 30
+  if (rate) play(rate); else still()
+}
+function setMuted(m) {
+  audio.muted = m
+  store.set('muted', m ? 1 : 0)
+  $('sound').setAttribute('aria-label', m ? 'Sound is off' : 'Sound is on')
+  $('sound').innerHTML = '<svg viewBox="0 0 16 16"><path d="M2 6v4h3l4 3V3L5 6z"/><path fill="none" stroke="currentColor" stroke-width="1.4" d="'
+    + (m ? 'M11 6l4 4M15 6l-4 4' : 'M11 5.5a3.5 3.5 0 010 5M12.8 3.5a6.3 6.3 0 010 9') + '"/></svg>'
+}
+$('play').onclick = toggle
+$('back').onclick = () => step(-1)
+$('on').onclick = () => step(1)
+$('light').onclick = () => setSize(960)
+$('full').onclick = () => setSize(1920)
+$('sound').onclick = () => setMuted(!audio.muted)
+$('ref').onclick = copyRef
+$('help').onclick = () => $('keys').showModal()
+$('keys').onclick = e => { if (e.target === $('keys')) $('keys').close() }
+$('speed').onchange = e => { if (rate > 0) play(+e.target.value); e.target.blur() }
+audio.onerror = () => { sounding = false }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !rate) still() })
+
+let drag = null
+const track = $('time'), ghost = $('ghost')
+const timeAt = e => { const r = track.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * vid.duration }
+track.onpointerdown = e => {
+  if (!vid || e.button) return
+  track.setPointerCapture(e.pointerId)
+  drag = { resume: rate, x: e.clientX, t: timeAt(e) }
+  if (rate) pause()
+  seek(drag.t)
+}
+track.onpointermove = e => {
+  if (!vid) return
+  if (drag) {
+    drag.t = e.shiftKey ? drag.t + (e.clientX - drag.x) / track.clientWidth * vid.duration / 10 : timeAt(e)
+    drag.x = e.clientX
+    seek(drag.t)
+  }
+  const x = drag ? t : timeAt(e), u = x / vid.duration
+  ghost.hidden = false
+  ghost.style.left = 100 * u + '%'
+  ghost.style.setProperty('--shift', u < .06 ? '0' : u > .94 ? '-100%' : '-50%')
+  ghost.firstChild.textContent = refAt(x)
+}
+track.onpointerup = track.onpointercancel = () => {
+  const r = drag && drag.resume
+  drag = null
+  if (r) play(r)
+}
+track.onpointerleave = () => { ghost.hidden = true }
+
+const keys = {
+  ' ': toggle, k: pause, j: () => shuttle(-1), l: () => shuttle(1), ',': () => step(-1), '.': () => step(1), '<': () => step(-1), '>': () => step(1),
+  arrowleft: e => seek(t - (e.shiftKey ? 5 : 1)), arrowright: e => seek(t + (e.shiftKey ? 5 : 1)), arrowup: () => hop(-1), arrowdown: () => hop(1),
+  '[': () => hopLine(-1), ']': () => hopLine(1), home: () => seek(0), end: () => { if (vid) seek(vid.duration) },
+  c: copyRef, q: () => setSize(size === 960 ? 1920 : 960), m: () => setMuted(!audio.muted), '?': () => $('keys').showModal(),
+  f: () => document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen(),
+  r: () => fetch('/reload', { method: 'POST', headers: { 'X-Client': me } }).catch(() => {}),
+}
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || $('keys').open || e.target.tagName === 'SELECT') return
+  const go = keys[e.key.toLowerCase()]
+  if (!go || (e.repeat && !/^(Arrow|[,.<>])/.test(e.key))) return
+  e.preventDefault()
+  go(e)
+})
+addEventListener('keyup', e => { if (e.key === ' ' && e.target.tagName === 'BUTTON') e.preventDefault() })
+
+// a click must not take the keyboard focus (and its outline); Tab still does
+addEventListener('mousedown', e => { if (e.target.closest('button, #time')) e.preventDefault() })
+
+setSize(size)
+setMuted(store.get('muted') === '1')
+</script>
+</html>
