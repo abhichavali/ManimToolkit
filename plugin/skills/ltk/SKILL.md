@@ -1,6 +1,6 @@
 ---
 name: ltk
-description: Make a 3Blue1Brown-style narrated explainer video with LTK (fast GPU renderer, NeuTTS voice, 1080p60) on any topic - math first, also physics, PDEs, fluids, biology, chemistry, networking. Use when the user asks for an explainer, animated or 3b1b-style video ("make me a video on X", "explain X in a video", "animate this"), a series of them, or a study site around them.
+description: Make a 3Blue1Brown-style narrated explainer video with LTK (fast GPU renderer, local Phonon voice, 1080p60) on any topic - math first, also physics, PDEs, fluids, biology, chemistry, networking. Use when the user asks for an explainer, animated or 3b1b-style video ("make me a video on X", "explain X in a video", "animate this"), a series of them, or a study site around them.
 argument-hint: <topic, or a path to notes/paper> [--minutes N] [--out DIR] [--script-only] [--site]
 ---
 
@@ -42,7 +42,7 @@ small builder functions for anything used in two scenes, then the scenes. While 
   yellow strip", "these two arrows"), say what a step is for ("to see why", "what we want is"), and let the viewer do things ("if you slide this along, you'll find").
   "So" and "because" together at most ten times per 1000 words. Give them things to do ("imagine", "suppose"), and after
   a hard sentence an example or a second wording. "I" is for wondering and enjoying; "we" for working something out. `check` measures this.
-  1-3 sentences per `say`, ~145 words a minute with the pauses: 750-1150 words for 5-8 minutes. If it runs over, cut an idea, not the reasons.
+  1-3 sentences per `say`, ~140 words a minute with the pauses: 700-1100 words for 5-8 minutes. Count them before the first check; `ltk check --max 7` says how many are too many. If it runs over, cut an idea, not the reasons.
 - A line that describes something changes the picture, pinned to its word (`{"flip": ...}`). A reason, a doubt or an admission can run over a still
   frame: keep it. A simplification printed on screen is also said aloud.
 - One picture that evolves beats five slides. Move, stretch, dim and copy what's already there before drawing something new.
@@ -55,6 +55,7 @@ small builder functions for anything used in two scenes, then the scenes. While 
 
 `ltk check <slug>.py` prints each scene's length, problems by timestamp (overlaps, cut-off or tiny text, dead stretches, clichés), and one storyboard image per scene.
 Fix the text findings first. Then Read each board once, as the viewer: does each frame show what its caption says? Is the eye drawn to one place?
+After a fix, `check` collects only the pictures you haven't seen into one sheet, `new.jpg`: Read that, not the boards again.
 Look at moving moments with `ltk still <slug>.py 'scene@phrase' 'scene@12.5'` (several at once make one image). Two or three rounds is normal.
 
 Before polishing the picture, read the words alone (`ltk script <slug>.py`) as someone who knows only the prerequisites. Mark every term used before it's

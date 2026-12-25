@@ -85,6 +85,11 @@ with the old ManimToolkit:
 After fixing what that showed, two more fresh agents: the same brief again took 12.1 minutes (162K tokens), and "How many different necklaces can you make?"
 took 10.2 minutes (148K tokens) for a video of 6:59. Neither got an error from LTK. These are single runs, not averages.
 
+Two more, both running at once on a Mac that was short of memory: "How can you split a secret among five people?" took 19 minutes (151K tokens) and "How does a
+zebra get its stripes?" 34 minutes (164K). About six minutes of each were a pause that had nothing to do with LTK. The second also waited for background
+renders it could have ignored, and rebuilt a slow outline at every check; the guide and `check` now speak up about both. Tokens haven't come down since the
+first runs: most of them are the agent's own thinking.
+
 **Rendering.** That 5:54 video renders in 71 s using 205 MB. While LTK renders, an app that draws 60 frames a second drops between 0 and 0.3% of them
 (`tests/late_frames.py`). Four scenes ported one to one from Manim (an equation morphing, a live graph, a large grid, epicycles), 10 s each, LaTeX cached for both:
 
@@ -96,12 +101,17 @@ took 10.2 minutes (148K tokens) for a video of 6:59. Neither got an error from L
 
 ## Voice
 
-Narration is [NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini-1), which runs on your computer. Its usage
-report is switched off. To set it up once: accept the terms on that page, create a read token at
-https://huggingface.co/settings/tokens, and run `.venv/bin/hf auth login`. Without it, everything except the final render
-works, with estimated timing.
+Narration is [Phonon 13M](https://huggingface.co/gradium/phonon-13.3m-en) by Gradium, a small model (39 MB) that runs on your
+computer. To set it up once: accept the terms on that page, create a read token at https://huggingface.co/settings/tokens, and
+run `.venv/bin/hf auth login`. The next recording downloads it, and after that nothing goes over the network. Without it,
+everything except the final render works, with estimated timing.
 
-The model has its own licence, which is free for commercial use below $1M of yearly revenue.
+`LTK_VOICE_NAME=Hugh` picks another voice. There are 42, from the
+[catalogue](https://huggingface.co/gradium/phonon-voices), where you can hear each one. If LTK warns that words may be repeated
+or missing in a line, listen to it: rewording usually helps.
+
+**The model's licence, CC BY-NC 4.0, doesn't allow commercial use.** Gradium also asks that you tell listeners the voice is
+synthetic where that matters to them.
 
 ## In this folder
 
@@ -109,7 +119,8 @@ The model has its own licence, which is free for commercial use below $1M of yea
 |---|---|
 | `ltk/` | The engine. `docs/INTERNALS.md` explains it. |
 | `plugin/skills/ltk/` | What the agent reads: `SKILL.md` (workflow), `craft.md` (how to tell the story), `API.md` (the basics on one page), and a page each for simulations, mechanics and algorithms, maps, and 3D, read only when needed |
-| `examples/` | Five full videos (`fft`, `moth`, `poles`, `kalman`, `tcp`) and four sets of short scenes (`fields`, `play`, `maps`, `space`) |
+| `examples/` | Seven full videos (`fft`, `moth`, `poles`, `kalman`, `tcp`, and `zebra` and `secret`, made by fresh agents from one-line briefs) and four sets of short scenes (`fields`, `play`, `maps`, `space`) |
+| `tools/align/` | How the network that finds the words in the narration was trained |
 | `tests/` | Plain scripts: `.venv/bin/python tests/test_core.py`. `tests/bench.py` measures rendering. |
 
 LTK replaces ManimToolkit, whose code is in this repository's history.

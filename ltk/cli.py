@@ -165,10 +165,15 @@ def check(a):
     from PIL import Image
     from . import check as C
     t0 = time.time()
-    v = _load(a, synth=a.voice)
+    if a.voice:
+        _load(a, synth=True)
+    t1 = time.time()
+    with C.Slowest(a.file) as slow:
+        v = _load(a)
+    slow = slow.report(time.time() - t1)
     out = os.path.join(os.path.dirname(v.path), ".ltk", "board")
     os.makedirs(out, exist_ok=True)
-    words = 0
+    words, fresh, seen = 0, [], C.Seen(out)
     for s in v.scenes:
         n = sum(len(b.text.split()) for b in s.beats)
         words += n
@@ -178,14 +183,12 @@ def check(a):
             for t, m in C.lint_scene(s):
                 _say(f"  {s.name}@{t:.1f}  {m}")
             if not a.no_board:
-                p, old = os.path.join(out, s.name + ".jpg"), None
-                if os.path.exists(p):
-                    with Image.open(p) as im:
-                        old = im.copy()
-                C.storyboard(s, p, a.tiles)
-                with Image.open(p) as im:
-                    n = C.changed_pictures(old, im)
-                _say(f"  board: {p}" + ("" if n is None else "  (same pictures as last time)" if n == 0 else f"  ({n} changed)"))
+                p = os.path.join(out, s.name + ".jpg")
+                old = seen.last(s.name)
+                shot = C.storyboard(s, p, a.tiles)
+                new = C.new_pictures(old, shot)
+                fresh += [new] if old else []
+                _say(f"  board: {p}" + ("" if not old else "  (nothing new)" if not new else f"  ({len(new)} of {len(shot)} new)"))
         except Exception as e:  # a live() or tracker function that fails while drawing
             v.errors.append(_drawing(s.name, v.path, e))
     bad = _errors(v)
@@ -197,13 +200,26 @@ def check(a):
                     os.remove(os.path.join(out, n + ".jpg"))
         with open(mine, "w") as f:
             f.write("\n".join(names))
+    if any(fresh):
+        new = [x for xs in fresh for x in xs]
+        if len(new) <= 15:
+            p = os.path.join(out, "new.jpg")
+            C.sheet(new, p, cols=2 if len(new) <= 4 else 3)
+            _say(f"new since you last looked, all in one: {p}  ({len(new)} pictures)")
+        else:
+            _say(f"new since you last looked: {len(new)} pictures, too many for one sheet. Open the boards marked new")
     said = None if a.scene else C.lint_words(" ".join(b.text for s in v.scenes for b in s.beats))
     if words >= 250 and not a.scene:
         _say(f"narration: {said or 'reads like talk (sentence length, clipped lines, tics)'}")
     run = [] if a.scene else C.graph_run(v.scenes)
     if len(run) > 2:
         _say(f"pictures: {len(run)} scenes in a row are graphs or bars ({', '.join(run)}). In one of them, draw what the numbers are about (the crowd, the coin, the nerve) and let the graph follow it")
-    long = ". Over the default 5-8 minutes: unless asked for more, cut the idea the ending needs least, and keep the reasons" if v.duration > 510 and not a.scene else ""
+    if slow:
+        _say(slow)
+    long, most = "", (a.max or 8) * 60
+    if v.duration > most + (5 if a.max else 30) and words and not a.scene:
+        long = (f". Over {f'{a.max:g} minutes' if a.max else 'the default 5-8 minutes'} by about {round((v.duration - most) * words / v.duration, -1):.0f} words: "
+                f"{'' if a.max else 'unless asked for more, '}cut the idea the ending needs least, and keep the reasons")
     if any(b.clip.draft for s in v.scenes for b in s.beats):
         long = " (the real voice may differ by 2% or so)" + long
     if bad:
@@ -244,7 +260,7 @@ def still(a):
         from PIL import Image
         Image.fromarray(tiles[0][0]).save(out, quality=90)
     else:
-        C.sheet(tiles, out, cols=2 if len(tiles) <= 4 else 3, width=640)
+        C.sheet(tiles, out, cols=2 if len(tiles) <= 4 else 3, width=640 if len(tiles) <= 4 else 512)
     _say(out)
     return 1 if _errors(v) or bad else 0
 
@@ -266,7 +282,7 @@ def _moments(v, w, after):
         t = None
     if t is not None and t <= s.duration:
         return [(s, t)]
-    b = next((b for b in s.beats if _has(b, when)), None)  # "1986" may be spoken
+    b = next((b for b in s.beats if when in b.text and _has(b, when)), None) or next((b for b in s.beats if _has(b, when)), None)  # "1986" may be spoken
     if b is None:
         raise ValueError(f"{s.name} lasts only {s.duration:.1f} s" if t is not None else f"{when!r} is not spoken in {s.name}")
     return [(s, b.time(when, search_from=0) + after)]
@@ -308,6 +324,11 @@ def render(a):
                 checkpoints=[dict(id=i, prompt=p, t=round(s.start + t, 2)) for s in v.scenes for t, i, p in s.marks],
                 transcript=[dict(t0=round(s.start + b.t0, 2), t1=round(s.start + b.t1, 2), text=shown(b.text)) for s in v.scenes for b in s.beats])
     json.dump(meta, open(base + ".json", "w"), indent=1)
+    import av
+    with av.open(out) as c:         # the file itself, not the plan of it
+        off = [s.type for s in c.streams if abs(float(s.duration * s.time_base) - v.duration) > 0.1]
+        if off or len(c.streams) < 2:
+            _say(f"WARNING: {' and '.join(off) or 'sound'} of the file {'differs in length from the script' if off else 'is missing'}")
     new = sum(1 for x in r["scenes"] if x[1])
     silent = [b.clip.draft for s in v.scenes for b in s.beats]
     if any(silent):
@@ -339,13 +360,13 @@ def write_captions(v, path):
 
 
 def script(a):
-    """The narration alone, with times: for reading as the viewer."""
+    """The narration alone: for reading as the viewer. Each line starts with its time in the scene, as `ltk still scene@time` takes it."""
     from .voice import shown
     v = _load(a)
     for s in v.scenes:
-        _say(f"\n## {s.title}  ({_mmss(s.start)}, {s.duration:.0f} s)")
+        _say(f"\n## {s.title}  ({s.name}, {_mmss(s.start)}, {s.duration:.0f} s)")
         for b in s.beats:
-            _say(shown(b.text))
+            _say(f"{b.t0:.1f}  {shown(b.text)}")
     return 1 if _errors(v) else 0
 
 
@@ -400,6 +421,7 @@ def main(argv=None):
     q = cmd("check", check)
     q.add_argument("--voice", action="store_true", help="wait for the recordings instead, for exact timing now")
     q.add_argument("--no-board", action="store_true")
+    q.add_argument("--max", type=float, help="the most minutes it may last: says how many words to cut")
     q.add_argument("--tiles", type=int, default=12)
     q = cmd("still", still)
     q.add_argument("at", nargs="+", help='scene@12.4, scene@"spoken phrase", or seconds into the video')

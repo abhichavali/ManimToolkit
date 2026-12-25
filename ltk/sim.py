@@ -32,7 +32,7 @@ from .geom import Geom, apply
 from .mob import CLOCK, FRAME_HEIGHT, FRAME_WIDTH, WHITE, Mob, ValueTracker, rgb
 from .shapes import ramp
 
-__all__ = ["Sim", "Traj", "Flow", "heat", "wave", "react", "gray_scott", "flow", "walk", "gas", "Field", "Particles"]
+__all__ = ["Sim", "Traj", "Flow", "heat", "wave", "react", "gray_scott", "flow", "walk", "gas", "Field", "Particles", "kept"]
 
 XR, YR = (-FRAME_WIDTH / 2, FRAME_WIDTH / 2), (-FRAME_HEIGHT / 2, FRAME_HEIGHT / 2)
 
@@ -585,10 +585,12 @@ def _fx():
 
 class Field(_Clocked):
     """A Sim, or f(X, Y, t) on arrays, as color. relief=1 lights it like a surface; contours=10 draws level lines.
-    cmap: heat blue signed viridis or a list of colors (signed is the default when values go negative)."""
+    cmap: heat blue signed viridis or a list of colors (signed is the default when values go negative).
+    inside=mob shows it only within that outline, where the mob is now; afterwards the two move together."""
+    outline = None
 
     def __init__(self, sim, t=None, axes=None, cmap=None, vmin=None, vmax=None, relief=0.0, contours=0, width=None, height=None,
-                 x_range=None, y_range=None, n=256, opacity=None):
+                 x_range=None, y_range=None, n=256, opacity=None, inside=None):
         super().__init__()
         self._clock(t)
         if isinstance(sim, Flow):
@@ -617,6 +619,9 @@ class Field(_Clocked):
         if self.history and axes is None and not (width or height):
             width, height = 8.0, 4.0
         self._place(xr, yr, axes, width, height)
+        if inside is not None:
+            to = (1.0, 0.0, 0.0, 1.0, -self.s["m"][4], -self.s["m"][5])
+            self.outline = [(apply(to, apply(x.get("m"), x.get("geom").pts)), x.get("geom").verbs, x.get("geom").evenodd) for x in inside.leaves()]
         self._lut, self._img = ramp(cmap or ("signed" if signed else "heat"), np.linspace(0, 1, 256)), None
         if opacity is not None:
             self.set_opacity(opacity)
@@ -640,7 +645,15 @@ class Field(_Clocked):
         b.setUniform("fx", [float(self.relief) * 2.5, float(self.contours), 0.55, 0.0])
         b.setUniform("top", H / 2 + 1 if not self.history else -H / 2 + H * (t - self.yr[0]) / (self.yr[1] - self.yr[0]))
         b.setUniform("px", 1.0 / view.px)
-        canvas.drawRect(skia.Rect.MakeLTRB(-W / 2, -H / 2, W / 2, H / 2), skia.Paint(Shader=b.makeShader()))
+        box = skia.Rect.MakeLTRB(-W / 2, -H / 2, W / 2, H / 2)
+        if self.outline is None:
+            return canvas.drawRect(box, skia.Paint(Shader=b.makeShader()))
+        from .geom import skpath
+        canvas.save()
+        canvas.clipRect(box)
+        for pts, verbs, evenodd in self.outline:
+            canvas.drawPath(skpath(pts, verbs, evenodd), skia.Paint(AntiAlias=True, Shader=b.makeShader()))
+        canvas.restore()
 
 
 class Particles(_Clocked):

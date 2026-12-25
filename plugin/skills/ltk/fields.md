@@ -15,6 +15,8 @@ s.say("It spreads out, and nothing is lost.", FadeIn(Field(u, t)), {"spreads -> 
 With `y_range=None`, heat, wave and react are 1D: `u(x, t)`, and `Field(u, t, axes=ax)` is the x-t diagram filling in.
 **Drawing**: `Field(u, t, cmap="heat"|"signed"|"viridis"|[colors], vmin=, vmax=, relief=1, contours=8)`; relief lights it like water. The color range is fixed for the
 whole run, so set `vmax` to suit the moment that matters. A field added behind things already on screen needs `.set_z_index(-1)`.
+`inside=mob` shows it only within an outline (an animal's skin, a pipe, a lake): the pattern doesn't feel that edge, so say so if it matters.
+Your own slow computation: `a = kept(("name", everything, it, depends, on), lambda: array)` does it once and keeps it on disk.
 `Particles(p, t, color=, radius=.035, tail=0)`: `p = walk(n, D, T, box=)`, `gas(n, T, box=, radius=)` with `color="speed"`, `f.tracers(9000, rake=[y, ..])` for smoke lines,
 `drift(lambda x, y: (y, -np.sin(x)), n=1200, T=8)` with `tail=.4, color="speed"` for the flow of any vector field or ODE,
 any `f(t) -> (n, 2)`, or your own loop as `Traj(ts, positions)`. `color` can be numbers, (n,) or (nt, n): infected, reacted.

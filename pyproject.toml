@@ -7,7 +7,7 @@ name = "ltk"
 version = "1.0.0"
 description = "3Blue1Brown-style narrated math videos, written by agents: GPU-rendered, word-synced, no Manim, no LaTeX"
 requires-python = ">=3.11"
-dependencies = ["numpy", "scipy", "sympy", "pillow", "skia-python>=138", "moderngl", "av>=14", "mini-racer", "neutts==2.0.*"]
+dependencies = ["numpy", "scipy", "sympy", "pillow", "skia-python>=138", "moderngl", "av>=14", "mini-racer", "ptts==0.10.*", "huggingface-hub"]
 
 [project.optional-dependencies]
 chat = ["anthropic>=2"]

@@ -706,7 +706,7 @@ def _engine():
     d = os.path.dirname(os.path.abspath(__file__))
     h = hashlib.sha1()
     for n in sorted(os.listdir(d)):  # everything that can change a picture
-        if n.endswith(".py") and n[:-3] not in ("site", "preview", "cli", "check", "voice", "recipes", "__main__"):
+        if n.endswith(".py") and n[:-3] not in ("site", "preview", "cli", "check", "voice", "align", "recipes", "__main__"):
             h.update(open(os.path.join(d, n), "rb").read())
     return h.hexdigest()[:8]
 

@@ -17,7 +17,7 @@ fi
 from ltk import voice
 try:
     voice.synth("LTK is ready.")
-    print("voice  -> NeuTTS Mini 1,", voice.VOICE)
+    print("voice  -> Phonon 13M,", voice.VOICE)
 except voice.NoVoice as e:
     print(e)
 PY

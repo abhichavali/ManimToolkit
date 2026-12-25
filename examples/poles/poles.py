@@ -3,14 +3,16 @@
 Open with: a strange object. A block draws its own motion, and two dots work it like handles: left, apart, and over a line, where the swings grow.
 Aha: a dot is a motion that needs no push. The three arrows close, the hand opens, and the block, large, carries on without it.
 The picture: the block, and over it three arrows tip to tail (stretch, drag, acceleration) whose sum is the push. The block is their shadow.
-The wish: three costs that change differently are a mess, so I'd want a motion whose velocity and acceleration are scaled copies of itself.
-Slow step: the three arrows for a complex s: at i, then the viewer says which way to drag s, then up a line where the push only points out or back.
+The wish: a motion that's free, and for that, one whose velocity and acceleration are scaled copies of itself: if the costs cancel once, they cancel for good.
+Slow step: the three arrows for a complex s: at i, then the viewer says which way to drag s, then down a line where the push stays level and changes sides.
 Their doubt: "a block can't go round in a circle." It's the arrow's shadow, and shadows add when arrows do.
 Example: mass 1, stiffness 1, friction 0.6. Not special: friction slides the dots along a circle, and stiffness makes the circle bigger.
-Chain: two dots work this block, but why? / so hold it and ask what a motion costs / but on the ordinary line nothing is free / so let s turn /
+Chain: two dots work this block, but why? / so hold it, and look for a motion that's free / on the ordinary line e never changes sign / so let s turn /
   so close the arrows / so the handles are friction and stiffness, but what is friction below zero? / one over the push is a tent on two poles /
   so shaking is a walk past a pole, but what if it reached the path? / a bridge: 165 walkers drag its dots right, 37 dampers drag them left.
-Sources: Wikipedia (dates, 7 cm, dampers, cost); Belykh et al. 2017 and 2021 (about 165 walkers; they act as negative friction). Damping <1% to 20%.
+Sources: Wikipedia (dates, 7 cm, dampers, cost); Belykh et al. 2017 and 2021 (about 165 walkers; they act as negative friction).
+  Damping before the repair: 0.0075 at 1.03 Hz, measured on the north span, the one the walkers were tested on (Strogatz et al., Nature 2005, supplement p. 1 and 13);
+  "typically 1% or less" for the side-to-side modes, and 15 to 20% aimed for after it (Newland, "Vibration of the London Millennium Footbridge, part 2").
 """
 from ltk import *
 from ltk.anim import TrackTo
@@ -22,8 +24,8 @@ AIR = 0.6
 ROOT = complex(-0.3, np.sqrt(0.91))
 colors({"s": KNOB, R"\text{velocity}": VEL, R"\text{stretch}": POS, R"\text{acceleration}": ACC, R"\text{push}": PUSH})
 cost = lambda s, b=AIR: abs(s * s + b * s + 1)          # the push, for a stretch of one
-assert [round(cost(s), 2) for s in (-1, -0.3, 1j, -0.3 + 1j, ROOT)] == [1.4, 0.91, 0.6, 0.09, 0.0]
-assert np.allclose([(z * z + AIR * z + 1) for z in (-0.3, -0.3 + 1j)], [0.91, -0.09])       # outward below, backward above, never sideways
+assert [round(cost(s), 2) for s in (-0.3, 1j, -0.3 + 1j, ROOT)] == [0.91, 0.6, 0.09, 0.0]
+assert np.allclose([(z * z + AIR * z + 1) for z in -0.3 + 1j * np.linspace(0, 1, 9)], 0.91 - np.linspace(0, 1, 9) ** 2)      # level all the way: 0.91 outward below, 0.09 back above
 LEFT_DOT, APART, OVER = complex(-0.7, np.sqrt(0.51)), complex(-0.3, 1.6), complex(0.1, np.sqrt(0.99))
 assert np.allclose(np.abs([LEFT_DOT, OVER]), 1) and APART.real == ROOT.real                  # friction alone, twice, and stiffness alone
 
@@ -229,17 +231,15 @@ def handles(s):
         b.then("Pull"); k.again(s, APART); s.play(T.to(9), run_time=b.to("faster") + 0.4, rate_func=linear)
         b.then("drag"); k.again(s, OVER, 0.2, 0.0)
         s.play(T.to(16.9), ShowPassingFlash(Line(R.p(-1.75j), R.p(1.75j), color=WHITE, stroke_width=7), time_span=(0.6, 2.2)), run_time=b.to() + 0.4, rate_func=linear)
-    ends = R.p(-1.5), R.p(1.0)
-    across, up = Line(*ends, color=WHITE, stroke_width=6), Line(R.p(-1.75j), R.p(1.75j), color=KNOB, stroke_width=6)
+    up = Line(R.p(-1.75j), R.p(1.75j), color=KNOB, stroke_width=6)
     root = Tex(R"i = \sqrt{-1}", font_size=60, t2c={"i": KNOB}).move_to(R.p(-0.72 + 0.46j)).set_backstroke(BLACK, 8)
-    with s.say("It's an odd map for a block to care about. Across are the ordinary numbers, but going up we're counting in multiples of i, the square root of minus one.") as b:
+    with s.say("It's an odd map for a block to care about, because going up we're counting in multiples of i, the square root of minus one. "
+               "So what is a dot, that a block you could put in your pocket should listen to it?") as b:
         k.again(s, ROOT, 1.0, 0.0)
-        s.play(T.to(17), ShowPassingFlash(across, time_span=(b.to("Across") - 0.4, b.to("ordinary") + 0.6)), ShowPassingFlash(up, time_span=(b.to("but going") - 0.2, b.to("counting") + 1.0)),
-               Write(root, time_span=(b.to("multiples of") + 0.4, b.to("square"))), run_time=b.to() + 0.2, rate_func=linear)
-    s.say("So what is a dot, that a block you could put in your pocket should listen to it?",
-          {"^": FadeOut(root),
-           "what is a dot": LaggedStart(*[CircleIndicate(m, color=WHITE) for m in d], lag_ratio=0.25),
-           "a block": Indicate(k.rig, scale_factor=1.06)}, hold=0.3)
+        s.play(T.to(17), ShowPassingFlash(up, time_span=(b.to("because") - 0.1, b.to("counting") + 0.8)),
+               Write(root, time_span=(b.to("multiples of") + 0.4, b.to("square"))), run_time=b.to("minus one") + 0.3, rate_func=linear)
+        b.then("what is a dot"); s.play(FadeOut(root), LaggedStart(*[CircleIndicate(m, color=WHITE) for m in d], lag_ratio=0.25), run_time=1.2)
+        b.then("a block you"); s.play(Indicate(k.rig, scale_factor=1.06), run_time=1.0)
     s.play(*[FadeOut(m) for m in (R.grid, R.axis, *d, k.ink, k.paper, k.rest)], run_time=0.6)
 
 
@@ -284,56 +284,42 @@ def push(s):
     law = Tex(R"\text{push} = \text{stretch} + b \cdot \text{velocity} + \text{acceleration}", font_size=48).move_to(3.5 * UP)
     names = [Tex(R"\text{%s}" % n, font_size=44).move_to((1.0, y, 0), LEFT) for n, y in zip(("stretch", "drag", "acceleration", "push"), ROWS)]
     names[1].set_color(VEL)
-    s.say("To find out, imagine taking hold of the block. Now you can make it do anything you like, if you push hard enough.",
-          {"taking hold": FadeIn(grip, scale=1.4),
-           "you can": [h.o.to(HAND["o"], run_time=1.2), h.u.to(HAND["u"], run_time=1.2), s.frame.animate(run_time=1.2).scale(0.62).move_to((-2.6, -2.6, 0))],
-           "anything": FadeIn(shove)})
-    with s.say("Part of your push stretches the spring, part of it fights the drag, which grows with the velocity, and the rest changes the block's speed, so that's the acceleration.") as b:
+    given = Tex(R"\text{mass } 1 \quad \text{stiffness } 1 \quad \text{friction } b = 0.6", font_size=40).move_to((3.3, -1.2))
+    s.say("To find out, take hold of the block. Any motion you like now costs you a push, and what I'd love to find is one that's free.",
+          {"take hold": FadeIn(grip, scale=1.4),
+           "Any motion": [h.o.to(HAND["o"], run_time=1.2), h.u.to(HAND["u"], run_time=1.2), s.frame.animate(run_time=1.2).scale(0.62).move_to((-2.6, -2.6, 0))],
+           "costs": FadeIn(shove)})
+    with s.say("Part of your push stretches the spring, part of it fights the drag, point six times the velocity, and the rest changes the block's speed, so that's the acceleration.") as b:
         s.play(s.frame.animate.reset(), FadeIn(law[R"\text{push} ="]), FadeIn(zero), run_time=0.9)
         b.then("stretches"); s.play(GrowArrow(lanes[0]), FadeIn(names[0]), FadeIn(law[R"\text{stretch}"], 0.2 * UP), run_time=0.7)
         b("drag"); s.play(FadeIn(lanes[1]), FadeIn(names[1]), run_time=0.7)
+        b("point six"); s.play(FadeIn(given), run_time=0.6)
         b("velocity"); s.play(FadeIn(law[R"+ b \cdot \text{velocity}"], 0.2 * UP), run_time=0.6)
         b("changes"); s.play(FadeIn(lanes[2]), FadeIn(names[2]), run_time=0.7)
         b("acceleration"); s.play(FadeIn(law[R"+ \text{acceleration}"], 0.2 * UP), run_time=0.6)
-    given = Tex(R"\text{mass} = 1 \quad \text{stiffness} = 1 \quad b = 0.6", font_size=40).move_to((3.7, -1.2))
-    s.say("With mass and stiffness one, and friction b at point six, you just add the three up.",
-          {"mass": FadeIn(given[R"\text{mass} = 1"]), "stiffness": FadeIn(given[R"\text{stiffness} = 1"]), "friction": FadeIn(given["b = 0.6"]),
-           "add the": [FadeIn(lanes[3]), FadeIn(names[3]), FadeIn(guides)]})
     law2 = sum_law()
     XS = (1.4, 3.65, 6.1)
     est = [Tex(t, font_size=64).move_to((x_, -1.7, 0)) for t, x_ in zip(("e^{st}", R"s\,e^{st}", "s^2 e^{st}"), XS)]
     hop = [Arrow((a, -1.75, 0), (b_, -1.75, 0), buff=0, color=GREY_B, thickness=2.5) for a, b_ in ((1.95, 2.9), (4.4, 5.25))]
-    s.say("Three costs, all changing differently, is a mess, because at every moment you'd be adding them up again. What would really help is a motion whose velocity and acceleration are just scaled copies of itself. "
-          "Is there one? [pause 0.9]",
-          {"Three costs": FadeOut(given),
-           "all changing": LaggedStart(*[Indicate(l, scale_factor=1.12, color=c) for l, c in zip(lanes, (POS, VEL, ACC))], lag_ratio=0.25),
-           "scaled copies": LaggedStart(Indicate(law[R"\text{velocity}"], scale_factor=1.15, color=VEL), Indicate(law[R"\text{acceleration}"], scale_factor=1.15, color=ACC), lag_ratio=0.3)})
-    s.say("You've met it: e to the s t, where each derivative brings down another s.",
+    s.say("A free motion needs these three to cancel at every moment, so what would really help is one whose velocity and acceleration are scaled copies of itself. "
+          "Then if they cancel once, they cancel for good.",
+          {"three": [FadeIn(lanes[3]), FadeIn(names[3]), FadeIn(guides)],
+           "scaled copies": LaggedStart(Indicate(law[R"\text{velocity}"], scale_factor=1.15, color=VEL), Indicate(law[R"\text{acceleration}"], scale_factor=1.15, color=ACC), lag_ratio=0.3),
+           "for good": FadeOut(given)})
+    s.say("You've met one: e to the s t, where each derivative brings down another s.",
           {"e to the": Write(est[0], run_time=0.8),
            "derivative": [GrowArrow(hop[0]), TransformFromCopy(est[0], est[1])],
            "another s": [GrowArrow(hop[1]), TransformFromCopy(est[1], est[2])],
-           "$": TransformMatchingTex(law, law2, run_time=1.2)})
+           "$": TransformMatchingTex(law, law2, run_time=1.0)})
     coef = [live(lambda i=i: Tex(f"{(1, AIR * h.K().real, h.K().real ** 2, 1 + AIR * h.K().real + h.K().real ** 2)[i]:.2f}", font_size=48, color=(POS, VEL, ACC, PUSH)[i]).move_to((5.9, ROWS[i], 0), RIGHT))
             for i in range(4)]
-    with s.say("Try s at minus one, where the block slides home. The stretch costs one. The velocity is minus the stretch, so the drag is point six the other way, "
-               "and minus one squared puts one more on for the acceleration.") as b:
-        s.play(M.to(1), FadeOut(Group(*est[1:], *hop)), est[0].animate.scale(0.7).move_to((3.3, -1.35)),
-               FadeIn(h.R.axis), GrowFromCenter(h.knob), FadeIn(h.tag), FadeIn(h.L.axis), run_time=1.0)
-        s.play(CircleIndicate(h.knob, color=WHITE), run_time=0.8)
-        b("stretch costs"); s.play(FadeIn(coef[0]), Indicate(lanes[0], color=POS, scale_factor=1.06), run_time=0.7)
-        b("drag is"); s.play(FadeIn(coef[1]), Indicate(lanes[1], color=VEL, scale_factor=1.1), run_time=0.7)
-        b("minus one squared"); s.play(FadeIn(coef[2]), Indicate(lanes[2], color=ACC, scale_factor=1.06), run_time=0.7)
-    with s.say("That's one point four times the stretch, all the way home. If this total ever came to zero, you'd be holding a block that didn't need you.") as b:
-        s.play(FadeIn(coef[3], scale=1.4), Indicate(lanes[3], color=PUSH, scale_factor=1.06), run_time=0.7)
-        b("all the"); s.play(h.t.to(3.2), run_time=b.to("home") + 0.3, rate_func=linear)
-        b.then("total"); s.play(Indicate(coef[3], color=PUSH, scale_factor=1.4), run_time=0.9)
-    s.say("But as s slides along this line, the lowest it gets is point nine one. A spring left alone swings from side to side, and e to an ordinary number never changes sign.",
-          h.t.to(0, run_time=0.6),
-          {"slides -> along this line": h.K.to(0.25 + 0j),
-           "lowest -> nine one": h.K.to(-0.3 + 0j),
-           "A spring": Flash(coef[3], color=PUSH, flash_radius=0.7),
-           "e to an": [Indicate(est[0], scale_factor=1.2), h.t.to(9, run_time=2.4, rate_func=linear)]})
-    s.play(FadeOut(Group(*lanes, guides, zero, *names, *coef, est[0], shove, grip, blk)), h.t.to(0), run_time=0.6)
+    with s.say("But with s on the ordinary number line, that never changes sign, and left alone, this block swings from side to side.") as b:
+        s.play(M.to(1), FadeOut(Group(*est[1:], *hop), run_time=0.4), est[0].animate.scale(0.7).move_to((3.3, -1.35)), FadeIn(h.L.axis), *[FadeIn(c) for c in coef],
+               *[FadeIn(m, time_span=(0.45, 0.9)) for m in (h.R.axis, h.knob, h.tag)], run_time=0.9)
+        s.play(h.K.to(0.25 + 0j), run_time=max(b.to("number line"), 0.9))
+        s.play(h.K.to(-0.3 + 0j), Indicate(est[0], scale_factor=1.2, time_span=(0.5, 1.5)), run_time=b.to("changes sign"))
+        s.play(h.t.to(9), run_time=max(b.to(), 1) + 0.2, rate_func=linear)
+    s.play(FadeOut(Group(*lanes, guides, zero, *names, *coef, est[0], shove, grip, blk)), run_time=0.6)
 
 
 @scene(title="A block's shadow")
@@ -343,114 +329,105 @@ def shadow(s):
     z, law = h.E, sum_law()
     s.add(*h.stage, law)
     trail = live(lambda: Polyline([L.p(w) for w in np.exp(1j * np.linspace(0, min(max(t(), 1e-3), TAU), 200))], color=POS, stroke_width=2.5, opacity=0.6))
-    step = arrow(L, z, lambda: z() * (1 + 0.6j), VEL, 4.5)
 
     def corner():
         p, a = z(), 0.12
         return Polyline([L.p(p * (1 - a)), L.p(p * (1 - a + 1j * a)), L.p(p * (1 + 1j * a))], color=WHITE, stroke_width=2)
     mark = live(corner)
     tip = Tex("e^{it}", font_size=60, t2c={"i": KNOB}).move_to((0.4, 1.35, 0)).set_backstroke(BLACK, 6)
-    with s.say("An ordinary number can only stretch things or flip them. Multiplying by i turns them, by a quarter turn. "
-               "So if s is i, the velocity is i times this arrow, always at right angles to it, and an arrow that only ever steps sideways goes round in a circle.") as b:
-        pulled = ValueTracker(1.0 + 0j)
-        a0 = arrow(L, lambda: 0j, pulled, POS, 4.5)
+    with s.say("So put s at i instead. Now i times i is minus one, so multiplying by i has to be half of a flip, a quarter turn. "
+               "The velocity is i times this arrow, always at right angles to it, so all the arrow can do is go round in a circle.") as b:
+        turned = ValueTracker(1.0 + 0j)
+        a0 = arrow(L, lambda: 0j, turned, POS, 4.5)
         s.play(GrowArrow(a0), *L.to(**WIDE_L), *h.R.to(**WIDE_R), h.o.to(complex(WIDE_L["c"][0], HAND["o"].imag)), h.u.to(WIDE_L["u"]), L.o.to(1), h.R.o.to(1),
-               law.animate.scale(40 / 48).move_to((*LAW["wide"], 0)).set_opacity(0.35), run_time=1.6)
-        s.play(pulled.to(1.3 + 0j), run_time=0.5)
-        s.play(pulled.to(-1 + 0j), run_time=0.7)
-        b.then("Multiplying"); s.play(pulled.to(1 + 0j), run_time=0.6)
+               law.animate.scale(40 / 48).move_to((*LAW["wide"], 0)).set_opacity(0.35), run_time=1.2)
+        s.play(K.to(1j), run_time=0.6)
+        b.then("i times i"); s.play(turned.to(1j, path_arc=PI / 2), run_time=0.5)
+        s.play(turned.to(-1 + 0j, path_arc=PI / 2), run_time=0.5)
+        b.then("has to be"); s.play(turned.to(1 + 0j, path_arc=-PI), run_time=0.6)
+        b.then("quarter"); s.play(turned.to(1j, path_arc=PI / 2), run_time=0.7)
+        b.then("The velocity"); s.play(FadeIn(tip), turned.to(1 + 0j, path_arc=-PI / 2), run_time=0.6)
         s.add(h.blue), s.remove(a0)
-        b.then("quarter"); s.play(TransformFromCopy(h.blue, step), FadeIn(mark), run_time=0.8)
-        b.then("if s is"); s.play(K.to(1j), FadeIn(tip), run_time=0.8)
-        b.then("velocity"); s.play(Indicate(step, color=VEL, scale_factor=1.15), run_time=0.7)
-        s.play(FadeOut(tip), run_time=0.3)
-        s.add(trail, h.blue, step, mark)
-        s.play(t.to(TAU + PI / 3), run_time=b.to() + 1.2, rate_func=linear)
+        b.then("times this"); s.play(TransformFromCopy(h.blue, h.green), FadeIn(mark), run_time=0.8)
+        b.then("all the arrow"); s.play(FadeOut(tip), run_time=0.3)
+        s.add(trail, h.blue, h.green, mark)
+        s.play(t.to(TAU + PI / 3), run_time=b.to() + 0.8, rate_func=linear)
     bar = lambda a, b_, c, y: live(lambda: Line(h.top(a(), y), h.top(b_(), y), color=c, stroke_width=9))
     b1, b2 = bar(lambda: 0, z, POS, 0.32), bar(z, lambda: z() * (1 + 0.6j), VEL, 0.12)
     drop2 = live(lambda: DashedLine(L.p(z() * (1 + 0.6j)), h.top(z() * (1 + 0.6j)), color=GREY_A, stroke_width=1.8))
-    with s.say("A block can't do that, of course, but look at the arrow's shadow on the track below. It goes from side to side, like a block on a spring. "
-               "And we can add with arrows, because when they line up tip to tail, their shadows do too.") as b:
-        s.play(FadeOut(Group(step, mark)), run_time=0.4)
-        b("look at"); s.play(ShowCreation(h.drop), FadeIn(h.rig), run_time=0.8)
-        s.play(t.to(2 * TAU + PI / 3), run_time=b.to("with arrows"), rate_func=linear)
-        b.then("they line up"); s.play(GrowArrow(step), run_time=0.6)
-        b.then("their shadows"); s.play(FadeIn(drop2), run_time=0.2)
-        s.play(ShowCreation(b1), run_time=0.4); s.play(ShowCreation(b2), run_time=0.4)
-    s.play(t.to(2 * TAU + 0.72 * PI), run_time=2.2)
-    s.play(FadeOut(Group(step, drop2, b1, b2, trail)), t.to(3 * TAU), law.animate.set_opacity(1), run_time=1.0)
+    with s.say("A block can't do that, of course, but the arrow's shadow swings from side to side, just like our block. "
+               "And shadows add when arrows do, so let's do the whole sum with arrows.") as b:
+        s.play(FadeOut(Group(h.green, mark)), run_time=0.4)
+        b("shadow"); s.play(ShowCreation(h.drop), FadeIn(h.rig), run_time=0.7)
+        s.play(t.to(2 * TAU + PI / 3), run_time=b.to("our block"), rate_func=linear)
+        b.then("shadows add"); s.play(GrowArrow(h.green), run_time=0.5)
+        s.play(FadeIn(drop2), ShowCreation(b1), run_time=0.4)
+        s.play(ShowCreation(b2), run_time=0.4)
+        s.play(t.to(2 * TAU + 0.6 * PI), run_time=max(b.to(), 0.8), rate_func=rush_into)
+    s.play(FadeOut(Group(drop2, b1, b2, trail)), t.to(3 * TAU), law.animate.set_opacity(1), run_time=1.0, rate_func=rush_from)
+    grip, read, where = held(h.o, h.u, h.x), h.readout(), h.where()
+    tag = lambda tex, w, d, c: Tex(tex, font_size=48, color=c).set_color(c).move_to(L.p(w) + d).set_backstroke(BLACK, 6)
+    n1, n2, n3 = tag("1", 0.6, 0.36 * DOWN, POS), tag("0.6\\,i", 1 + 0.3j, 0.62 * RIGHT, VEL), tag(R"i \cdot i = -1", 0.55 + 0.6j, 0.42 * UP, ACC)
+    s.say("The stretch is one, to the right. The drag is point six times i, so it points up, and the acceleration is i times i, which takes us straight back.",
+          FadeIn(grip), FadeIn(where),
+          {"stretch": [Indicate(h.blue, color=POS, scale_factor=1.06), FadeIn(n1), Indicate(law["1"], scale_factor=1.4)],
+           "drag": Indicate(law["b s"], scale_factor=1.3),
+           "points up": [Indicate(h.green, color=VEL, scale_factor=1.1), FadeIn(n2)],
+           "i times i": [GrowArrow(h.pink), FadeIn(n3), Indicate(law["s^2"], scale_factor=1.3)]})
+    s.add(h.shove)
+    with s.say("The stretch and the acceleration cancel. In other words, the spring turns the block around for free, and all you're paying for is the friction.") as b:
+        s.play(GrowArrow(h.red), FadeIn(read), run_time=0.7)
+        b.then("cancel"); s.play(Indicate(h.blue, color=POS, scale_factor=1.12), Indicate(h.pink, color=ACC, scale_factor=1.12), FadeOut(Group(n1, n2, n3)), run_time=0.8)
+        s.play(t.to(4 * TAU), run_time=b.to() + 0.5, rate_func=linear)
 
 
-@scene(title="Three arrows")
+@scene(title="Letting go")
 def arrows(s):
     h = Hand(1j)
     L, R, K, t = h.L, h.R, h.K, h.t
     law, on = sum_law(wide=True), ValueTracker(1.0)
-    s.add(*h.stage, law, h.drop, h.blue, h.rig)
     grip, read, where = held(h.o, h.u, h.x, on), h.readout(), h.where()
-    tag = lambda tex, w, d, c: Tex(tex, font_size=48, color=c).set_color(c).move_to(L.p(w) + d).set_backstroke(BLACK, 6)
-    n1, n2, n3 = tag("1", 0.6, 0.36 * DOWN, POS), tag("0.6\\,i", 1 + 0.3j, 0.62 * RIGHT, VEL), tag(R"i \cdot i = -1", 0.55 + 0.6j, 0.42 * UP, ACC)
-    s.say("So put s at i, and add up the push again. The stretch is one, to the right. The drag is point six times i, so it points up, and the acceleration is i times i, or minus one, straight back.",
-          FadeIn(grip),
-          {"s at i": [CircleIndicate(h.knob, color=WHITE), FadeIn(where)],
-           "stretch": [Indicate(h.blue, color=POS, scale_factor=1.06), FadeIn(n1), Indicate(law["1"], scale_factor=1.4)],
-           "drag": Indicate(law["b s"], scale_factor=1.3),
-           "points up": [GrowArrow(h.green), FadeIn(n2)],
-           "i times i": [GrowArrow(h.pink), FadeIn(n3), Indicate(law["s^2"], scale_factor=1.3)]})
-    s.add(h.shove)
-    with s.say("The stretch and the acceleration have cancelled. In other words, the spring turns the block around by itself, and all that's left for you to pay for is the friction.") as b:
-        s.play(GrowArrow(h.red), FadeIn(read), run_time=0.8)
-        b.then("cancelled"); s.play(Indicate(h.blue, color=POS, scale_factor=1.12), Indicate(h.pink, color=ACC, scale_factor=1.12), run_time=0.8)
-        s.play(FadeOut(Group(n1, n2, n3)), run_time=0.3)
-        s.play(t.to(TAU), run_time=b.to() + 0.6, rate_func=linear)
-    s.play(t.to(0), run_time=0.01)
-    s.say("To make this red arrow shorter, the only thing we can move is s. Which way would you take it?",
-          {"red arrow": Indicate(h.red, color=PUSH, scale_factor=1.15), "move is s": CircleIndicate(h.knob, color=WHITE)})
+    s.add(*h.stage, law, h.blue, h.drop, h.rig, h.green, grip, where, h.pink, h.shove, h.red, read)          # the sum at i, as the last scene left it
+    s.say("Which way should s go, to make this red arrow shorter?",
+          {"s go": CircleIndicate(h.knob, color=WHITE), "red arrow": Indicate(h.red, color=PUSH, scale_factor=1.15)})
     s.checkpoint("which-way", "The red arrow is the push that's left. The only thing you can move is s. Which way would you drag it to make the push smaller, and why?")
-    s.wait(3.2)
-    s.say("To the right, it grows. To the left it shrinks, and that makes sense, because if nobody pays for the friction, the swings have to get smaller. "
-          "At point three to the left it's down to point oh nine, and it points straight back.",
-          {"right -> grows": K.to(0.2 + 1j),
-           "To the left -> makes sense": K.to(-0.15 + 1j),
-           "the swings -> three to the left": K.to(-0.3 + 1j),
+    s.wait(2.5)
+    spiral = live(lambda: Polyline([L.p(w) for w in np.exp(K() * np.linspace(0, 14, 500))], color=POS, stroke_width=2, opacity=0.55))      # where the blue arrow is headed
+    s.say("To the left, the blue arrow shrinks as it turns, and if nobody pays for the friction, that's what the swings should do. "
+          "By point three, the push is down to point oh nine, pointing straight back.",
+          FadeIn(spiral, run_time=0.6),
+          {"left -> it turns": K.to(-0.15 + 1j),
+           "the swings -> point three": K.to(-0.3 + 1j),
            "point oh nine": CircleIndicate(read, color=PUSH),
            "straight back": Indicate(h.red, color=PUSH, scale_factor=1.6)})
     path = live(lambda: DashedLine(R.p(-0.3), R.p(-0.3 + 1j), color=WHITE, stroke_width=2, dash_length=0.08))
     note = lambda tex, z, d: Tex(tex, font_size=40, color=PUSH).set_color(PUSH).move_to(R.p(z) + d, RIGHT).set_backstroke(BLACK, 6)
     back, out = note(R"\leftarrow 0.09", -0.3 + 1j, 0.25 * LEFT), note(R"0.91 \rightarrow", -0.3, 0.25 * LEFT + 0.36 * UP)
-    with s.say("Along this line, the push only ever points out or back. We've met the bottom of it before, where you had to push outward, with point nine one. "
-               "Up here you're holding the block back, just a little. So somewhere on the way up, you have to be doing neither.") as b:
+    with s.say("Straight down from here the push stays level, and by the bottom it points outward, so somewhere in between it has to be nothing at all.") as b:
         s.play(FadeIn(back), ShowCreation(path), run_time=0.8)
         s.play(K.to(-0.3 + 0j), run_time=b.to("bottom"))
-        b.then("outward"); s.play(Indicate(h.shove, color=PUSH, scale_factor=1.12), run_time=0.7)
-        b.then("point nine"); s.play(FadeIn(out), run_time=0.5)
-        b("Up here"); s.play(Indicate(back, color=PUSH, scale_factor=1.3), run_time=0.9)
-        b("somewhere"); s.play(K.to(ROOT), run_time=b.to() + 1.4, rate_func=rush_from)
-    s.play(Flash(L.p(0), color=WHITE, flash_radius=0.45), run_time=0.8)
-    s.wait(0.5)
-    spiral = live(lambda: Polyline([L.p(w) for w in np.exp(K() * np.linspace(0, max(t(), 1e-3), 300))], color=POS, stroke_width=2, opacity=0.55))
-    aside = Group(R.grid, R.axis, h.knob, h.tag, path, back, out, law, where)
-    s.add(spiral, h.drop, h.blue, h.green, h.pink)
-    s.play(FadeOut(aside), read.animate.set_opacity(0), s.frame.animate.scale(0.9).move_to((-2.6, -0.38, 0)), run_time=1.0)
-    with s.say("Now let go. [pause 1.2] The block carries on just as it was, because your hand had already stopped doing anything.") as b:
-        s.play(t.to(0.9), run_time=max(b.to("let go"), 0.6) + 0.2, rate_func=lambda v: v * v * (1.5 - 0.5 * v))
-        end = 0.9 + 0.8 * (b.to() + 0.1)
-        s.play(t.to(end), on.to(0, time_span=(0, 0.8)), run_time=b.to() + 0.1, rate_func=linear)
-    s.play(t.to(end + 0.8 * 2.6), run_time=2.6, rate_func=linear)
-    twin = spot(R, lambda: K().conjugate(), KNOB, 0.14)
-    ghost = arrow(L, lambda: 0, lambda: h.E().conjugate(), POS, 4.5)
+        b.then("outward"); s.play(FadeIn(out), Indicate(h.shove, color=PUSH, scale_factor=1.12), run_time=0.7)
+        b.then("somewhere"); s.play(K.to(ROOT), run_time=b.to() + 0.8, rate_func=rush_from)
+    aside = Group(R.grid, R.axis, h.knob, h.tag, path, law, where)
     ring = lambda z: Circle(0.27, arc_center=R.p(z), color=WHITE, stroke_width=2.5)
     r1, r2 = ring(ROOT), ring(ROOT.conjugate())
-    with s.say("And s has landed on one of our yellow dots. That's what a dot is: a motion the block can keep up on its own. "
-               "The other dot is an arrow that goes round the other way, with the same shadow.") as b:
-        s.play(s.frame.animate.reset(), FadeIn(Group(R.grid, R.axis, h.knob, h.tag, law, where)), FadeOut(spiral), run_time=0.9)
-        b.then("yellow"); s.play(GrowFromCenter(r1), run_time=0.6)
+    s.add(spiral, h.drop, h.blue, h.green, h.pink)
+    with s.say("And right there is one of our yellow dots. Now let go. [pause 1.2] The block carries on just as it was, because your hand had already stopped doing anything. "
+               "That's what a dot is: a motion the block can keep up on its own.") as b:
+        s.play(Flash(L.p(0), color=WHITE, flash_radius=0.45), GrowFromCenter(r1), FadeOut(Group(back, out)), run_time=0.7)
+        b.then("Now"); s.play(FadeOut(aside), FadeOut(r1), read.animate.set_opacity(0), s.frame.animate.scale(0.9).move_to((-2.6, -0.38, 0)),
+                              t.to(0.5, rate_func=rush_into), run_time=max(b.to("let go"), 0.6) + 0.2)
+        T = b.to("anything")
+        s.play(t.to(0.5 + 0.8 * T), on.to(0, time_span=(0, 0.8)), run_time=T, rate_func=linear)
         b.then("That's what"); s.play(t.to(0), run_time=0.5)
-        s.play(t.to(7), run_time=b.to("its own") + 0.2, rate_func=linear)
-        s.play(FadeOut(Group(h.green, h.pink)), t.to(0), run_time=0.5)
-        b.then("other dot"); s.play(GrowFromCenter(twin), GrowArrow(ghost), run_time=0.6)
+        s.play(t.to(6), run_time=b.to() + 1.5, rate_func=linear)
+    twin = spot(R, lambda: K().conjugate(), KNOB, 0.14)
+    ghost = arrow(L, lambda: 0, lambda: h.E().conjugate(), POS, 4.5)
+    with s.say("The other dot is an arrow that goes round the other way, with the same shadow.") as b:
+        s.play(s.frame.animate.reset(), FadeIn(Group(R.grid, R.axis, h.knob, h.tag, law, where, r1)), FadeOut(Group(spiral, h.green, h.pink)), t.to(0), run_time=0.8)
+        s.play(GrowFromCenter(twin), GrowArrow(ghost), GrowFromCenter(r2), run_time=0.6)
         s.play(t.to(7), run_time=b.to() + 1.2, rate_func=linear)
-    s.play(FadeOut(Group(ghost, h.blue, h.drop, h.rig, L.grid, L.axis, law, where, r1, h.tag)),
+    s.play(FadeOut(Group(ghost, h.blue, h.drop, h.rig, L.grid, L.axis, law, where, r1, r2, h.tag)),
            *R.to(**HOME), run_time=1.0)
 
 
@@ -631,7 +608,7 @@ def edge(s):
 
 # ---------- the bridge, seen from above
 WALKERS, DECK, WIDTH = 165, -3.6, 1.5
-BARE = -0.0075                                           # the bare span's dot, on the scale where i is one swing's rate (damping 0.75%)
+BARE = -0.0075                                           # the bare span's dot, on the scale where i is one swing's rate (damping 0.75%, see Sources)
 SEATS = np.random.default_rng(4).uniform([-4.4, -0.42, 0.7], [4.4, 0.42, 1.2], (420, 3)) * np.where(np.arange(420)[:, None] % 2, [1, 1, 1], [1, 1, -1])
 
 

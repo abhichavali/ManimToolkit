@@ -25,7 +25,7 @@ Mobs belong to one scene. To carry a picture across a cut, build it in a functio
 with `s.add(...)` of the same state, so the cut is invisible.
 
 ## Narration drives time
-- `s.say(text, *steps, hold=0)` speaks `text` (NeuTTS Mini 1, voice oscar) and pins steps to it. A step is an animation, a list of animations,
+- `s.say(text, *steps, hold=0)` speaks `text` (Phonon 13M, on this computer) and pins steps to it. A step is an animation, a list of animations,
   or a dict `{phrase: animation(s)}`. The phrase must appear in the text, word for word (if it comes twice, the first one after the cue before is meant); `"^"` is the start, `"$"` the end, a number is seconds in.
   `"a -> b"` stretches the animation from phrase a to the end of phrase b (`"^ -> $"`: the whole line; a bare step lasts its own ~1 s). Never compute run times from the narration by hand.
   The next line waits until the words and every animation are done; for motion that runs on under several lines, use `now()` or put them all in one `with` block.
@@ -133,7 +133,7 @@ Change: `m.animate.shift(UP).set_color(RED).scale(2)`, options `m.animate(run_ti
 `MoveAlongPath`, `m.save_state()` + `Restore(m)`, `m.target = m.copy()...` + `MoveToTarget(m)`.
 Become: `ReplacementTransform(a, b)` (b is on screen after), `Transform(a, b)` (a is, looking like b), `TransformFromCopy(a, b)` (a stays; the signature move: show
 where a term came from; a shape can turn into text), `TransformMatchingTex(eq1, eq2, key_map={"x": "y"}, path_arc=PI/3)` (equal symbols glide), `FadeTransform(a, b)` (unlike things).
-Point: `Indicate(m, scale=1.1, color=) FlashAround FlashUnder ShowPassingFlash(curve) CircleIndicate Flash(point) Dim(*things) Undim(*things) WiggleOutThenIn`.
+Point: `Indicate(m, scale=1.1, color=)` (a Group grows about its own centre: for things that should stay in place, `*[Indicate(m) for m in g]`) `FlashAround FlashUnder ShowPassingFlash(curve) CircleIndicate Flash(point) Dim(*things) Undim(*things) WiggleOutThenIn`.
 Combine: `LaggedStart(*anims, lag_ratio=.2)`, `LaggedStartMap(FadeIn, group, shift=UP)`, `AnimationGroup`, `Succession`. Any animation takes
 `run_time rate_func lag_ratio path_arc time_span=(a, b)`. Rate functions: `smooth linear there_and_back rush_into rush_from overshoot`.
 A bare mob as a step fades in. `s.clear()` fades out everything; `s.clear(keep=[ax])`. `s.add`/`s.remove` are instant. Later things draw on top; `label.set_z_index(1)` keeps a label above
@@ -149,11 +149,11 @@ ltk check video.py              # seconds: lints as text + one storyboard image 
 ltk check video.py -s one,two   # only these scenes. New narration is recorded in the background (--no-voice: don't)
 ltk still video.py 'scene@phrase' 'scene@12.4'     # stills at a spoken phrase or a time, in one image; 'scene@12..15' is a strip of 6.
                                   # shot 0.8 s after the phrase (--after 1.5); -o a.jpg to keep several
-ltk script video.py             # just the words
-ltk recipe [word or name ..]    # tested patterns: list them all, list those that mention a word (crowd, wave, matrix), or print one by name. Look here before inventing choreography
+ltk script video.py             # just the words, each line with its start in the scene
+ltk recipe [word or name ..]    # tested patterns: all the names, or what each one that mentions a word does (crowd, wave, matrix), or the source of the ones you name. Look here before inventing choreography
 ltk voice video.py              # records what's new and waits for it; after this, lengths are exact (one recording runs at a time)
 ltk render video.py             # voices what's new, renders out/video.mp4 (1080p60) + captions + chapters; unchanged scenes are reused
-                                  # (a scene that didn't change between two checks is already being rendered in the background, at low priority)
+                                  # (a scene that didn't change between two checks is already being rendered in the background, at low priority; it makes way for your own render: never wait for it)
 ltk render video.py --draft     # 720p30 now, without waiting for the voice
 ```
-Write the whole file first, then check. Look at each board once, fix, and look again only at boards that `check` says changed.
+Write the whole file first, then check. Look at each board once and fix. From then on `check` puts every picture you haven't seen yet on one sheet, `new.jpg`: look at that instead of the boards.

@@ -268,7 +268,7 @@ def lint_scene(sc):
                     n = _hits(u["boxes"], v["boxes"])
                     if n and u["name"] == v["name"] and np.allclose(_hull(u["boxes"]), _hull(v["boxes"]), atol=0.05):
                         add(t, ("over", u["name"], v["name"]), f"{u['name']} is on screen twice, in the same place: FadeOut the old one, or, if it's part "
-                            "of a live() thing, change it inside the live function")
+                            "of a live() thing, change it inside the live function, and don't copy or transform from it")
                     elif n and n >= 0.15 * min(len(u["boxes"]), len(v["boxes"])):
                         add(t, ("over", u["name"], v["name"]), f"{u['name']} and {v['name']} overlap ({n} glyphs)")
             for u in texts:  # opaque shapes drawn over text
@@ -404,8 +404,50 @@ def _font(px):
     return ImageFont.load_default(px)
 
 
+class Slowest:
+    """Where the user's own code spends its time while a video is built: the line that is running, looked at 20 times a second."""
+
+    def __init__(self, path):
+        self.dir, self.hits, self.on = os.path.dirname(os.path.abspath(path)) + os.sep, {}, True
+
+    def __enter__(self):
+        import threading
+        self.main = threading.get_ident()
+        self.eye = threading.Thread(target=self._look, daemon=True)
+        self.eye.start()
+        return self
+
+    def __exit__(self, *_):
+        self.on = False
+        self.eye.join()
+
+    def _look(self):
+        import sys
+        import time
+        while self.on:
+            f = sys._current_frames().get(self.main)
+            while f and (not f.f_code.co_filename.startswith(self.dir) or "site-packages" in f.f_code.co_filename):
+                f = f.f_back
+            if f:
+                k = os.path.basename(f.f_code.co_filename), f.f_code.co_name
+                n, lines = self.hits.setdefault(k, [0, {}])
+                self.hits[k][0] = n + 1
+                lines[f.f_lineno] = lines.get(f.f_lineno, 0) + 1
+            time.sleep(0.05)
+
+    def report(self, secs):
+        """What to do about a build that took this long, or None."""
+        if secs < 5 or not self.hits:
+            return None
+        (file, fn), (n, lines) = max(self.hits.items(), key=lambda x: x[1][0])
+        part = n / sum(x[0] for x in self.hits.values())
+        return (f"building the scenes took {secs:.0f} s, {part:.0%} of it in {fn} ({file}:{max(lines, key=lines.get)}). It runs again at every check and render: "
+                "keep its result with kept((everything it depends on), lambda: array)") if part > 0.3 else None
+
+
 def sheet(tiles, path, cols=3, width=512):
-    """tiles: [(rgb array, caption)] -> one captioned image."""
+    """tiles: [(rgb array, caption)] -> one captioned image, and its pictures as they came out of the JPEG (read from memory: opening the file would count as seeing it)."""
+    import io
     from PIL import Image as I, ImageDraw
     import textwrap
     h, cap = round(width * 9 / 16), 46
@@ -417,19 +459,50 @@ def sheet(tiles, path, cols=3, width=512):
         im.paste(I.fromarray(a).resize((width, h), I.LANCZOS), (x, y))
         lines = textwrap.wrap(c, 72)
         d.multiline_text((x + 6, y + h + 5), "\n".join(lines[:1] + ([lines[1][:69] + ("..." if len(lines) > 2 else "")] if len(lines) > 1 else [])), font=f, fill=(225, 225, 225), spacing=3)
-    im.save(path, quality=88)
-    return path
+    f = io.BytesIO()
+    im.save(f, "JPEG", quality=88)
+    with open(path, "wb") as o:
+        o.write(f.getvalue())
+    return _cells(I.open(f), width)
 
 
-def changed_pictures(old, new, width=512):
-    """How many pictures of a storyboard differ from the one drawn before it, or None if the two can't be compared. Captions don't count."""
+class Seen:
+    """What whoever reads the boards has seen: a board counts as seen once its file has been opened after it was written (macOS keeps
+    the time of the first reading), or once the sheet of new pictures has. Until then the pictures seen before it are what a new one is compared with."""
+
+    def __init__(self, folder):
+        self.dir, self.keep = folder, os.path.join(folder, ".seen")
+        os.makedirs(self.keep, exist_ok=True)
+        self.all_new = self._opened("new.jpg")
+
+    def _opened(self, name):
+        try:
+            st = os.stat(os.path.join(self.dir, name))
+            return st.st_atime_ns > st.st_mtime_ns
+        except FileNotFoundError:
+            return False
+
+    def last(self, scene):
+        """The pictures of this scene that were last seen, or None."""
+        from PIL import Image as I
+        now, before = os.path.join(self.dir, scene + ".jpg"), os.path.join(self.keep, scene + ".jpg")
+        if os.path.exists(now) and (self._opened(scene + ".jpg") or self.all_new and os.path.exists(before)):
+            os.replace(now, before)
+        if not os.path.exists(before):
+            return None
+        with I.open(before) as im:
+            return _cells(im)
+
+
+def _cells(im, width=512):
     h, cap = round(width * 9 / 16), 46
-    if old is None or old.size != new.size:
-        return None
-    a, b = (np.asarray(im.convert("RGB"), np.int16) for im in (old, new))
-    d = (np.abs(a - b).max(-1) > 60)
-    cells = [d[y:y + h, x:x + width] for y in range(0, d.shape[0], h + cap) for x in range(0, d.shape[1], width + 6)]
-    return sum(c.mean() > 0.0015 for c in cells)
+    a = np.asarray(im.convert("RGB"), np.int16)
+    return [a[y:y + h, x:x + width] for y in range(0, a.shape[0], h + cap) for x in range(0, a.shape[1], width + 6)]
+
+
+def new_pictures(old, shot):
+    """Of the tiles of a storyboard, those that look like none of these pictures. Captions don't count."""
+    return [(a, c) for a, c, x in shot if all((np.abs(x - o).max(-1) > 60).mean() > 0.0015 for o in old)] if old else []
 
 
 def storyboard(sc, path, most=12):
@@ -445,4 +518,5 @@ def storyboard(sc, path, most=12):
         t = max(mids, key=lambda m: min(m[0], 3) + min(3, min(abs(m[1] - x) for x, _ in tiles)))[1]
         tiles.append((t, "(mid-motion)"))
     n = len(tiles)
-    return sheet([(frame(sc, t, 960), f"{sc.name}@{t:.1f}  {c}") for t, c in sorted(tiles)], path, cols=2 if n <= 4 else 3)
+    tiles = [(frame(sc, t, 960), f"{sc.name}@{t:.1f}  {c}") for t, c in sorted(tiles)]
+    return [(a, c, x) for (a, c), x in zip(tiles, sheet(tiles, path, cols=2 if n <= 4 else 3))]

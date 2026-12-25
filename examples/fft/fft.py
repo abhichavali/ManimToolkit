@@ -7,9 +7,9 @@ The picture: that circle. It opens the video, is back when a quarter turn is fou
 The wish: piles of digits split down to single digits, but squares have no partners, so we want something that makes half a turn when done twice.
 The slow step: 1321 at two and at minus two is 31 and 12, both read in fours. Digits slide apart, then the same thing again as a recipe.
 Their doubt: a rectangle can't be i wide. Answered by walking, and by counting quarter turns along the diagonal they were asked to keep.
-Example: 1321 x 1112 = 1468952. The split works for any x (asserted below), and undoing it is done at 2, then at i.
+Example: 1321 x 1112 = 1468952. The split works for any x (asserted below). Undoing it: they guess the pile 45 from 9 and 1, then 25 and 1, then i and -i.
 Chain: the claim, run once -> so what is weighing? -> but it costs more than school -> so let 2 and -2 share it: two short numbers -> but the line
-  folds once -> so work backwards to a quarter turn -> so the circle keeps folding -> but can a digit weigh i? -> but we want digits: undo a fold -> run it again.
+  folds once -> so work backwards to a quarter turn -> so the circle keeps folding -> but can a digit weigh i? -> but we want digits: find the hinge -> run it again.
 The end: the opening run, now readable, and the school grid, half done by the time the video is.
 """
 import cmath
@@ -51,6 +51,8 @@ assert [val(ANS, x) for x in (1, -1, 0, -2)] == [35, 1, 2, -4]
 assert np.allclose(LOOSE[::-1], [0, 0.375, 0.25, -1.875, -1.25, 1.5, 1])
 assert val(A, 1j) == -2 + 1j and val(B, 1j) == 1 and val(ANS, 1j) == -2 + 1j and val(ANS, -1j) == -2 - 1j
 assert val([4, 8, 5], -1) == 1 and val([1, 6, 9, 2], -1) == -2                  # the two piles, weighed at i squared
+PAIRS = [6, 2], [1, 9], [4, 5], [0, 8]              # the answer's piles of two, and what they weigh at 1 and -1
+assert [(val(d, 1), val(d, -1)) for d in PAIRS] == [(8, -4), (10, 8), (9, 1), (8, 8)]
 assert np.allclose(unfold([val(ANS, w) for w in UNIT]), [2, 6, 9, 1, 5, 4, 8, 0])
 assert POINTS == 2097152 and 21 * POINTS == 44040192 and 63 * POINTS == 132120576 and POINTS >= 2 * 10 ** 6 - 1
 assert 10 ** 12 / 10 ** 9 == 1000 and round(1000 / 60) == 17 and round(8 * 63 * POINTS / 10 ** 9) == 1     # 17 minutes, an eighth of a second
@@ -230,17 +232,17 @@ def top_line(): return Line(P(-4.9, 2.7), P(5.9, 2.7), color=GREY_B, stroke_widt
 RU = 0.3
 
 
-def ruler(y, x0=-3.9):
-    ticks = [[(x0 + k * RU, y - (0.12 if k % 5 == 0 else 0.06)), (x0 + k * RU, y)] for k in range(27)]
-    return Shape(Geom.multiline([[(x0, y), (x0 + 26 * RU, y)]] + ticks), color=GREY_B, stroke_width=1.5)
+def ruler(y, x0=-3.9, n=26, u=RU):
+    ticks = [[(x0 + k * u, y - (0.12 if k % 5 == 0 else 0.06)), (x0 + k * u, y)] for k in range(n + 1)]
+    return Shape(Geom.multiline([[(x0, y), (x0 + n * u, y)]] + ticks), color=GREY_B, stroke_width=1.5)
 
 
-def bar(parts, start, color, turn=0.0, op=1.0):
+def bar(parts, start, color, turn=0.0, op=1.0, u=RU):
     """A bar made of lengths laid end to end from `start`, swung about `start` by `turn`."""
     out, x = Group(), start[0]
     for n in parts:
-        out.add(Rectangle(n * RU - 0.03, 0.34, color=color, opacity=op, stroke_width=0, fill_opacity=1.0).move_to(P(x + n * RU / 2, start[1])))
-        x += n * RU
+        out.add(Rectangle(n * u - 0.03, 0.34, color=color, opacity=op, stroke_width=0, fill_opacity=1.0).move_to(P(x + n * u / 2, start[1])))
+        x += n * u
     return out.rotate(TAU * turn, about_point=start) if turn else out
 
 
@@ -1062,88 +1064,130 @@ def weigh_at_i(s):
 @scene(title="Undoing a fold")
 def undo(s):
     ring, dots = ring8()
-    two, yel = pair_labels(), answer_labels()
-    slots = Group(*[RoundedRectangle(0.72, 0.9, 0.08, color=GREY, stroke_width=1.5).move_to(m) for m in numbers_shot()[2]])
+    two, yel, found = pair_labels(), answer_labels(), numbers_shot()[2]
+    slots = Group(*[RoundedRectangle(0.72, 0.9, 0.08, color=GREY, stroke_width=1.5, fill_color=BLACK, fill_opacity=1.0).move_to(m) for m in found])
     qm = Group(*[Tex("?", font_size=56, color=GREY).move_to(m) for m in slots])
 
-    # 25 and 1, on a line: a middle, and an arm that reaches both
-    u, y = 0.47, 0.2
-    pt = lambda v: P(-6.1 + v * u, y)
-    nl = Shape(Geom.multiline([[pt(0), pt(26)]] + [[pt(k) + (0.14 if k % 5 == 0 else 0.07) * DOWN, pt(k) + (0.14 if k % 5 == 0 else 0.07) * UP] for k in range(27)]), color=GREY_B, stroke_width=2)
-    p25, p1 = [Group(bead(pt(v), 1.1, YELLOW), Tex(str(v), font_size=84, color=YELLOW).move_to(pt(v) + 0.8 * DOWN)) for v in (25, 1)]
-    m13 = Group(bead(pt(13), 1.2, LIGHT), Tex("13", font_size=84, color=LIGHT).move_to(pt(13) + 0.8 * DOWN))
-    armr, arml = [Arrow(pt(13) + 0.3 * UP, pt(v) + 0.3 * UP, buff=0, color=DARK, thickness=6) for v in (25, 1)]
-    n12 = Group(*[Tex("12", font_size=84, color=DARK).move_to(pt(v) + 0.95 * UP) for v in (19, 7)])
-    xs = Group(*[Tex(q, font_size=52, color=PINK).move_to(pt(v) + 1.6 * DOWN) for q, v in (("x = 2", 25), ("x = -2", 1))])
-    st, fl_ = Text("steady", font_size=44, color=LIGHT).move_to(pt(13) + 1.55 * DOWN), Text("flipping", font_size=44, color=DARK).move_to(pt(13) + 0.95 * UP)
-    with s.say("Weigh both numbers at all eight points and multiply, and you have the answer's weights. To get its digits, we undo the folds. Between our twenty-five and one, the middle is thirteen, the steady pile, and twelve to either side is the flipping one.") as b:
-        s.play(FadeIn(Group(ring, dots)), LaggedStart(*[FadeIn(m) for m in two], lag_ratio=0.1), run_time=1.2)
-        after(b, "multiply"); s.play(LaggedStart(*[ReplacementTransform(m, n) for m, n in zip(two, yel)], lag_ratio=0.1), run_time=1.2)
-        after(b, "its digits"); s.play(LaggedStartMap(FadeIn, slots, lag_ratio=0.1), LaggedStartMap(FadeIn, qm, lag_ratio=0.1), run_time=0.8)
-        after(b, "twenty-five"); s.play(FadeOut(Group(ring, dots, yel, slots, qm)), FadeIn(nl), FadeIn(p25, scale=0.6), FadeIn(p1, scale=0.6), FadeIn(xs), run_time=0.7)
-        after(b, "the middle"); s.play(FadeIn(m13, scale=0.5), run_time=0.6)
-        after(b, "steady pile"); s.play(FadeIn(st, 0.2 * UP), run_time=0.5)
-        after(b, "twelve to"); s.play(GrowArrow(armr), GrowArrow(arml), FadeIn(n12), run_time=0.8)
-        after(b, "the flipping"); s.play(FadeIn(fl_), run_time=0.5)
-    s.wait(0.6)
+    # two of its digits, the two weights they have left, and a ruler with only those marked. The hinge stays at the same place for longer piles.
+    Y, x0, u = -1.2, -1.7, 0.78
+    base, hinge = P(x0, Y + 0.22), P(x0 + 5 * u, Y + 0.22)
+    rl, turn = ruler(Y, x0, 10, u), ValueTracker(0.0)
+    mark = lambda v, w: Group(Line(P(x0 + v * w, Y + 0.5), P(x0 + v * w, Y - 0.18), color=YELLOW, stroke_width=3), Tex(str(v), font_size=60, color=YELLOW).move_to(P(x0 + v * w, Y - 0.5)))
+    m9, m1 = mark(9, u), mark(1, u)
+    pile = Group(*cards(["?", "?"], ("1", "1"), P(-3.0, 0.3), [DARK, LIGHT])[:2])
 
-    # the same at i and -i
-    Q, U = P(-0.95, 0.1), 1.75
-    plane, line = lattice(Q, U, 1.0, 0.7), axis_line(Q, U)
+    def sum_(y, x, sign, total):
+        """What the two digits come to at x, written above their cards."""
+        c0, c1 = [m.get_center()[0] for m in pile[1]]
+        q = [Tex("?", font_size=64, color=c).move_to(P(v, y)) for v, c in ((c0, DARK), (c1, LIGHT))]
+        out = Group(Tex(x, font_size=52).align_to(P(-6.45, 0), LEFT).set_y(y), Tex("+", font_size=56).move_to(P((c0 + c1) / 2, y)), *q)
+        return out.add(*([Tex("-", font_size=64, color=PINK).move_to(P(c0 - 0.38, y))] if sign else [])), Tex(total, font_size=64, color=YELLOW).align_to(P(c1 + 0.4, 0), LEFT).set_y(y)
+    (e9, t9), (e1, t1) = sum_(2.25, "x = 1", 0, "= 9"), sum_(1.4, "x = -1", 1, "= 1")
+    with s.say("Multiplying at every point gives the answer's weights, but we want its digits. Take a pile that's down to two. They add up to nine, and with the first one flipped they make one. What are they?") as b:
+        s.play(FadeIn(Group(ring, dots)), LaggedStart(*[FadeIn(m) for m in two], lag_ratio=0.1), run_time=1.0)
+        after(b, "the answer's"); s.play(LaggedStart(*[ReplacementTransform(m, n) for m, n in zip(two, yel)], lag_ratio=0.1), run_time=1.2)
+        after(b, "its digits"); s.play(LaggedStartMap(FadeIn, slots, lag_ratio=0.1), LaggedStartMap(FadeIn, qm, lag_ratio=0.1), run_time=0.8)
+        after(b, "Take a pile"); s.play(FadeOut(Group(ring, dots, yel)), run_time=0.5)
+        s.play(*[TransformFromCopy(slots[k], pile[0][j]) for j, k in enumerate((1, 5))], *[TransformFromCopy(qm[k], pile[1][j]) for j, k in enumerate((1, 5))], run_time=0.8)
+        after(b, "add up to"); s.play(FadeIn(e9), FadeIn(rl), run_time=0.5)
+        after(b, "nine"); s.play(FadeIn(t9, 0.2 * RIGHT), FadeIn(m9, 0.2 * DOWN), run_time=0.5)
+        after(b, "the first one"); s.play(FadeIn(e1), Indicate(e1[4], color=RED, scale=1.6), run_time=0.8)
+        after(b, "make one"); s.play(FadeIn(t1, 0.2 * RIGHT), FadeIn(m1, 0.2 * DOWN), run_time=0.5)
+    s.checkpoint("9.1", "Two digits add up to 9. With the first one flipped, they make 1. What are they?")
+    s.wait(3.0)
+
+    lit, ghost = bar([1] * 5, base, LIGHT, u=u), bar([1] * 4, hinge, DARK, op=0.3, u=u)
+    drk = live(lambda: bar([1] * 4, hinge, DARK, turn(), u=u))
+    hy = Dot(hinge, radius=0.09, color=WHITE)
+    over = lambda t, v, w, c: Tex(t, font_size=72, color=c).move_to(P(x0 + v * w, Y + 0.85))
+    n5, n4 = over("5", 2.5, u, LIGHT), over("4", 7, u, DARK)
+    got = Group(*[Tex(t, font_size=72, color=c).move_to(m) for t, c, m in zip("45", (DARK, LIGHT), pile[1])])
+    solved = [[Tex(d, font_size=64, color=c).move_to(e[2 + j]) for e in (e9, e1)] for j, (d, c) in enumerate(zip("45", (DARK, LIGHT)))]
+    put = lambda j: [FadeTransform(e[2 + j], m, stretch=False) for e, m in zip((e9, e1), solved[j])]
+    with s.say("The steady digit gets you to a hinge, and the flipping one swings from there, just as far both ways. So the hinge is halfway, at five, and the swing is four.") as b:
+        after(b, "The steady"); s.play(LaggedStart(*[FadeIn(m, 0.3 * RIGHT) for m in lit], lag_ratio=0.25), run_time=0.9)
+        after(b, "a hinge"); s.play(FadeIn(hy, scale=3), run_time=0.4)
+        after(b, "the flipping"); s.play(FadeIn(drk), run_time=0.5)
+        s.add(ghost, drk, hy)
+        after(b, "swings"); s.play(turn.to(0.5), run_time=1.6)
+        after(b, "the hinge is"); s.play(Flash(hinge, color=WHITE), run_time=0.6)
+        after(b, "at five"); s.play(FadeIn(n5, 0.2 * UP), FadeTransform(pile[1][1], got[1], stretch=False), *put(1), run_time=0.7)
+        after(b, "the swing"); s.play(turn.to(0), run_time=0.8)
+        s.play(FadeIn(n4, 0.2 * UP), FadeTransform(pile[1][0], got[0], stretch=False), *put(0), run_time=0.6)
+    s.play(*[TransformFromCopy(got[j], found[k]) for j, k in enumerate((1, 5))], *[FadeOut(qm[k]) for k in (1, 5)], run_time=0.8)
+    s.wait(0.2)
+
+    # the same picture for 1321 at 2 and at -2, on a finer ruler
+    rl2, lit2, gh2 = ruler(Y, x0), bar([4, 4, 4, 1], base, LIGHT), bar([8, 2, 2], hinge, DARK, op=0.3)
+    turn2 = ValueTracker(0.0)
+    drk2 = live(lambda: bar([8, 2, 2], hinge, DARK, turn2()))
+    m25, m1b = mark(25, RU), mark(1, RU)
+    long = cards(A, (8, 4, 2, 1), P(-4.35, 1.5), [DARK, LIGHT, DARK, LIGHT])
+    short = cards([1, 2], (4, 1), P(-3.8, -0.75), DARK)
+    twice = Tex(R"2 \,\cdot", font_size=80, color=PINK).next_to(short[0], LEFT, 0.25)
+    n13, n12 = over("13", 6.5, RU, LIGHT), over("12", 19, RU, DARK)
+    cut = bar([4, 4, 1, 1, 1, 1], hinge, DARK)
+    sixes = [bar([4, 1, 1], hinge + P(0, d), DARK) for d in (0.0, 0.42)]
+    n6 = Tex(R"2 \cdot 6", font_size=72, color=DARK).next_to(Group(*sixes), RIGHT, 0.3)
+    n6[:2].set_color(PINK)
+    with s.say("With more digits, the flipping ones swing together, so twenty-five and one give back thirteen and twelve. x is two here, so take a two out of the twelve, and the short pile weighs six.") as b:
+        s.play(FadeOut(Group(pile[0], got, *e9[:2], *e1[:2], e1[4], *solved[0], *solved[1], t9, t1, n5, n4, m9, m1, rl, lit, ghost, drk)), FadeIn(Group(rl2, lit2, gh2, drk2)), FadeIn(long), run_time=0.8)
+        s.bring_to_front(hy)
+        after(b, "swing together"); s.play(turn2.to(0.5), run_time=1.4)
+        after(b, "twenty-five"); s.play(FadeIn(m25, 0.2 * DOWN), run_time=0.4)
+        after(b, "one give"); s.play(FadeIn(m1b, 0.2 * DOWN), run_time=0.4)
+        after(b, "thirteen"); s.play(FadeIn(n13, 0.2 * UP), *[Indicate(long[1][k], scale=1.3) for k in (1, 3)], run_time=0.8)
+        after(b, "twelve"); s.play(turn2.to(0), FadeIn(n12, 0.2 * UP, time_span=(0.4, 0.8)), *[Indicate(long[1][k], scale=1.3) for k in (0, 2)], run_time=0.8)
+        after(b, "take a two")
+        s.remove(drk2, gh2); s.add(cut, hy)
+        s.play(*[TransformFromCopy(long[p][k], short[p][j]) for j, k in enumerate((0, 2)) for p in range(3)], FadeIn(twice, time_span=(0.5, 0.9)),
+               *[cut[k].animate.move_to(sixes[k % 2][k // 2]) for k in range(6)], FadeTransform(n12, n6, stretch=False), run_time=1.1)
+        after(b, "the short pile"); s.play(Group(n6[:2], twice).animate.set_opacity(0.3), *[cut[k].animate.set_opacity(0.3) for k in (1, 3, 5)], Indicate(n6[2]), run_time=0.8)
+    s.wait(0.3)
+
+    # and at i and -i, where taking x out is a turn
+    Q, U = P(1.1, 0.35), 1.8
     z_ = lambda z: at(complex(z), Q, U)
-    panel = Rectangle(5.7, 8.2, color=BLACK, fill_opacity=1.0, stroke_width=0).move_to(P(4.6, 0))
+    plane, line, circ = lattice(Q, U, 1.0, 0.6), axis_line(Q, U), Circle(U, color=PINK, stroke_width=2, opacity=0.6).move_to(Q)
     lab = lambda t, p, c, size=60: Tex(t, font_size=size, color=c).move_to(p).set_backstroke(BLACK, 8)
     up, dn = bead(z_(-2 + 1j), 1.2, YELLOW), bead(z_(-2 - 1j), 1.2, YELLOW)
-    lu, ld = lab("-2+i", z_(-2 + 1j) + 0.6 * UP, YELLOW), lab("-2-i", z_(-2 - 1j) + 0.6 * DOWN, YELLOW)
-    mid, lmid = bead(z_(-2), 1.2, LIGHT), lab("-2", z_(-2) + P(-0.65, 0.4), LIGHT)
+    lu, ld = lab("-2+i", z_(-2 + 1j) + 0.55 * UP, YELLOW), lab("-2-i", z_(-2 - 1j) + 0.55 * DOWN, YELLOW)
+    mid, lmid = Dot(z_(-2), radius=0.11, color=WHITE), lab("-2", z_(-2) + P(-0.65, 0.4), LIGHT)
     arm, arm2 = [Arrow(z_(-2), z_(-2 + d), buff=0, color=DARK, thickness=6) for d in (1j, -1j)]
-    free = arm.copy()
-    back = ValueTracker(0.0)
+    free, back = arm.copy(), ValueTracker(0.0)
     turned = live(lambda: Arrow(z_(0), z_(1j * cmath.exp(-0.5j * PI * back())), buff=0, color=DARK, thickness=7))
-    li, l1 = lab("i", z_(1j) + P(0.35, 0.35), DARK, 72), lab("1", z_(1) + P(0.1, 0.5), DARK, 72)
-    pile = cards([4, 8, 5], ["1", "-1", "1"], P(4.55, -2.2), DARK, 1.1)
-    marks = Group(*[Tex("?", font_size=64, color=GREY_B).move_to(m) for m in pile[1]])
-    pn = Text("flipping digits", font_size=44, color=DARK).move_to(P(4.55, -0.35))
-    axis_hi = Line(P(-7.2, Q[1]), P(1.7, Q[1]), color=WHITE, stroke_width=6)
-    with s.say("At i and minus i, the answer weighs minus two plus i and minus two minus i. The middle is minus two, and to either side it's this arrow, i. But that can't be a pile of digits. A pile is weighed at x squared, here minus one, and that never takes you off the line.") as b:
-        s.play(FadeOut(Group(nl, p25, p1, m13, armr, arml, n12, st, fl_, xs), run_time=0.4))
-        s.frame.shift(2.6 * LEFT)                    # centered on the picture until the pile needs room beside it
-        s.play(FadeIn(Group(plane, line)), run_time=0.6)
-        after(b, "minus two plus i"); s.play(FadeIn(Group(up, lu), scale=0.6), run_time=0.6)
-        after(b, "minus two minus i"); s.play(FadeIn(Group(dn, ld), scale=0.6), run_time=0.6)
-        after(b, "The middle"); s.play(FadeIn(mid, scale=0.5), FadeIn(lmid), run_time=0.7)
-        after(b, "to either side"); s.play(GrowArrow(arm), GrowArrow(arm2), run_time=0.7)
-        after(b, "this arrow"); s.add(free); s.play(free.animate.move_to((z_(0) + z_(1j)) / 2), FadeIn(li, time_span=(0.5, 1.0)), run_time=1.0)
-        after(b, "can't be a"); s.play(Indicate(li, color=RED, scale=1.5), run_time=0.8)
-        after(b, "A pile is"); s.play(s.frame.animate.reset(), FadeIn(panel), FadeIn(Group(pile[0], pn)), LaggedStartMap(FadeIn, marks, lag_ratio=0.2), run_time=0.7)
-        after(b, "x squared"); s.play(LaggedStartMap(FadeIn, pile[2], shift=0.2 * DOWN, lag_ratio=0.2), run_time=0.8)
-        after(b, "off the line"); s.play(FadeIn(axis_hi, rate_func=there_and_back), run_time=1.4)
-        s.remove(axis_hi)
-    s.checkpoint("9.2", "To either side of the middle came out as i, but a pile of digits weighed at -1 has to be an ordinary number. What did we forget?")
-    s.wait(1.6)
-
-    old = cards([1, 2], (4, 1), P(5.0, 1.7), DARK, 1.0)
-    outs = Group(*[Tex(t, font_size=96, color=PINK).move_to(P(3.2, 1.7)) for t in ("2", "x", "i")])
-    dot_ = Tex(R"\cdot", font_size=80, color=PINK).move_to(P(3.85, 1.7))
-    w4 = Group(*[Tex(q, font_size=52, color=PINK).move_to(old[2][0]) for q in ("4", "x^2", "-1")])
-    old[2][0].set_opacity(0)
     arc = live(lambda: Arc(0, max(1e-3, PI / 2 * (1 - back())), 0.7, z_(0), color=YELLOW, stroke_width=5))
-    with s.say("We forgot the two we took out of the flipping weights. It was really an x, and here x is a quarter turn, still in this arrow. Turn it back, and it points at one. That's four minus eight plus five, the flipping digits of the answer.") as b:
-        after(b, "the two we"); s.play(FadeIn(Group(old, dot_)), FadeIn(w4[0]), FadeIn(outs[0], scale=0.5), run_time=0.7)
-        after(b, "really an x"); s.play(FadeTransform(outs[0], outs[1], stretch=False), FadeTransform(w4[0], w4[1], stretch=False), run_time=0.7)
-        after(b, "a quarter turn"); s.play(FadeTransform(outs[1], outs[2], stretch=False), FadeTransform(w4[1], w4[2], stretch=False), ShowCreation(arc), run_time=0.8)
-        after(b, "Turn it back")
+    xi, l1 = lab("x = i", z_(1j) + P(0.85, 0.4), PINK), lab("1", z_(1) + P(0.35, 0.45), DARK, 72)
+    with s.say("At i, the swing is this arrow, and taking x out means a quarter turn back.") as b:
+        s.play(FadeOut(Group(rl2, lit2, cut, hy, m25, m1b, n13, n6, long, short, twice)), FadeIn(Group(plane, line)), ShowCreation(circ), run_time=0.8)
+        s.bring_to_front(slots, *[qm[k] for k in (0, 2, 3, 4, 6)], found[1], found[5])
+        s.play(LaggedStart(FadeIn(Group(up, lu), scale=0.6), FadeIn(Group(dn, ld), scale=0.6), lag_ratio=0.4), run_time=0.6)
+        after(b, "the swing"); s.play(FadeIn(Group(mid, lmid)), GrowArrow(arm), GrowArrow(arm2), run_time=0.6)
+        after(b, "this arrow"); s.add(free); s.play(free.animate.move_to((z_(0) + z_(1j)) / 2), run_time=0.9)
+        after(b, "taking x"); s.play(FadeIn(xi), ShowCreation(arc), run_time=0.7)
+        after(b, "a quarter turn")
         s.add(turned)
-        s.play(back.to(1), Group(li, free).animate.set_opacity(0.3), run_time=1.6)
+        s.play(back.to(1), free.animate.set_opacity(0.3), run_time=1.2)
         s.play(FadeIn(l1, scale=0.5), Flash(z_(1), color=YELLOW), run_time=0.6)
-        after(b, "four minus")
-        s.play(LaggedStart(*[ReplacementTransform(q, d) for q, d in zip(marks, pile[1])], lag_ratio=0.6), LaggedStart(*[Indicate(m) for m in pile[2]], lag_ratio=0.6), run_time=1.8)
-    s.wait(0.8)
-    with s.say("Every fold is undone like this, with a sum, a difference, and a turn back.") as b:
-        after(b, "a sum"); s.play(Indicate(Group(mid, lmid), scale=1.4), run_time=0.7)
-        after(b, "a difference"); s.play(*[Indicate(m, scale=1.15) for m in (arm, arm2)], run_time=0.7)
-        after(b, "a turn back"); s.play(back.to(0), run_time=0.05); s.play(back.to(1), run_time=1.2)
     s.wait(0.6)
+
+    # every pair: eight weights of eight digits, four of four, two of two, one of one
+    col = [3.2 * (k // 2) - 4.8 + (0.65 if k % 2 else -0.65) for k in range(8)]
+    box = lambda a, b_, y, c: RoundedRectangle(col[b_] - col[a] + 1.5, 0.95, 0.12, color=c, stroke_width=2).move_to(P((col[a] + col[b_]) / 2, y))
+    y1, y2, y3, y4 = 3.2, 1.85, 0.35, -1.3
+    first = Group(*[Group(Line(P(col[2 * j], y1), P(col[2 * j + 1], y1), color=SHADE[j], stroke_width=2, opacity=0.6), bead(P(col[2 * j], y1), 1.1, SHADE[j]), bead(P(col[2 * j + 1], y1), 1.1, SHADE[j])) for j in range(4)])
+    second = Group(*[Group(box(4 * h, 4 * h + 3, y2, c), *[bead(P(col[4 * h + j], y2), 1.1, c) for j in range(4)]) for h, c in enumerate((LIGHT, DARK))])
+    third = Group(*[Group(box(2 * g, 2 * g + 1, y3, [LIGHT, DARK][g % 2]), *[Tex(str(val(d, x)), font_size=60, color=YELLOW).move_to(P(col[2 * g + j], y3)) for j, x in enumerate((1, -1))]) for g, d in enumerate(PAIRS)])
+    last = Group(*[Group(*[Tex(str(d[j]), font_size=72, color=[DARK, LIGHT][j]).move_to(P(col[2 * g + j], y4)) for j in range(2)]) for g, d in enumerate(PAIRS)])
+    with s.say("Every pair of points gives each pile one weight, and two rounds later the piles are single digits.") as b:
+        s.play(FadeOut(Group(plane, line, circ, up, dn, lu, ld, mid, lmid, arm, arm2, free, turned, arc, xi, l1), time_span=(0, 0.6)), LaggedStart(*[FadeIn(m, scale=0.7) for m in first], lag_ratio=0.2, time_span=(0.4, 1.0)), run_time=1.0)
+        after(b, "gives each")
+        s.play(LaggedStart(*[TransformFromCopy(first[j][1 + h], second[h][1 + j]) for j in range(4) for h in (0, 1)], lag_ratio=0.08), FadeIn(Group(second[0][0], second[1][0])), run_time=1.3)
+        after(b, "two rounds")
+        s.play(*[FadeInFromPoint(third[g][1 + j], second[g // 2][1 + j + 2 * (g % 2)].get_center()) for g in range(4) for j in (0, 1)], FadeIn(Group(*[t[0] for t in third])), run_time=0.9)
+        after(b, "single digits"); s.play(*[FadeInFromPoint(m, third[g][0].get_center()) for g in range(4) for m in last[g]], run_time=0.9)
+    s.play(*[TransformFromCopy(last[g][j], found[k]) for g, j, k in ((0, 0, 2), (0, 1, 6), (1, 0, 0), (1, 1, 4), (3, 1, 3))], *[FadeOut(qm[k]) for k in (0, 2, 3, 4, 6)], run_time=1.1)
+    s.wait(1.6)
     s.clear()
 
 
@@ -1171,7 +1215,7 @@ def again(s):
     ring, dots = ring8()
     yel, ghost = answer_labels(), dots.copy()
     arc = Arc(0, PI / 2, R, O, color=YELLOW, stroke_width=5)
-    with s.say("Now here's that first run again, in its best-known version, with i doing the turns. Each number starts as single digits and opens out, to two points, four, eight. We multiply, and the circle closes, with a sum, a difference and a turn back at every landing, down to single digits.") as b:
+    with s.say("Now here's that first run again, in its best-known version, with i doing the turns. Each number starts as single digits and opens out, to two points, four, eight. We multiply, and the circle closes, with a hinge, a swing and a turn back at every landing, down to single digits.") as b:
         s.play(FadeIn(Group(a, b_), 0.3 * DOWN), ShowCreation(ring), LaggedStart(*[FadeIn(m, scale=0.4) for m in ghost], lag_ratio=0.08), run_time=1.0)
         after(b, "with i"); s.play(ShowCreation(arc), run_time=1.2)
         after(b, "Each number"); s.play(FadeOut(arc), ghost.animate.set_opacity(0), ring.animate.set_stroke(opacity=0.15), ShowCreation(rings), run_time=0.6)

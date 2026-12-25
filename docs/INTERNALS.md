@@ -24,8 +24,9 @@ GPU and encoded by the hardware H.264 encoder.
 - `ltk/recipes.py` the tested patterns `ltk recipe` prints
 - `ltk/render.py` Painter (draws one frame), video encoding, stills, contact sheets
 - `ltk/h264.py` frames where nothing changed, written as ten bytes instead of going through the encoder (which tops out at about 200 pictures a second)
-- `ltk/check.py`  lints (text output) and storyboards
-- `ltk/voice.py`  NeuTTS Mini 1 narration with word timestamps; `ltk/mathtex.py` TeX -> outlines
+- `ltk/check.py`  lints (text output), storyboards, and which pictures their reader has already seen (from the files' times of last access)
+- `ltk/voice.py`  Phonon 13M narration with word timestamps; `ltk/mathtex.py` TeX -> outlines
+- `ltk/align.py`  finds the words in the narration (`assets/align.npz`), see "Word times"
 - `ltk/cli.py`    the `ltk` command
 
 Frame: 128/9 x 8 units, y up, origin at center, points are numpy 3-vectors. Output 1920x1080 at 60 fps (or 30).
@@ -65,6 +66,17 @@ A render is one process at UTILITY priority. After a frame that keeps the GPU bu
 still get their frames: `tests/late_frames.py` measures that with a stand-in app. moderngl frees nothing by itself: whatever a scene allocates on the GPU must be released with it.
 Scenes last a whole number of 1/30 s, so a longer first scene doesn't change which frames the later ones have, and their cached mp4s stay valid. The cache key covers the scene's own
 code and timing, and every module that can change a picture (`_engine`).
+
+## Word times
+Phonon gives sound and no times. Its attention shows which word it is reading, but 170 ms early and in steps of 80 ms, so `align.py` listens to the sound instead: a small
+network scores each 10 ms against each letter of the text, and the best path through the letters in order gives the times. It was trained only on Phonon's own speech (30 voices,
+4.3 hours of LTK narration and Python docstrings), so another voice model needs another `align.npz`. Then `voice.py` moves the words next to a pause onto the sound itself.
+
+Measured in finished clips, against 33 word starts read off spectrograms before looking at the computed ones: median 17 ms, worst 77 ms. Against phrases spoken apart and joined at
+known times without a pause (240 joins, 8 voices): median 17 to 20 ms, one in ten over 50 to 80 ms, worst 0.2 s. The worst are short words like "I" next to an unwritten pause.
+
+The voice sometimes repeats a phrase ("from side to side to side") or skips a word. The aligner's `doubt` and the length of each word show it (99% of repeated pairs of words, 78% of missing
+long words, 7% of missing short ones); such a take is thrown away for the next seed, and if eight fail there is a warning. The same text, voice and seed always give the same samples.
 
 ## Rendering API (ltk/render.py)
 ```python

@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,7 @@ import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.environ.get("LTK_VOICE_PY") or os.path.join(HERE, "..", "ltk", "voice.py")
+sys.path.insert(0, os.path.join(HERE, ".."))  # voice.py looks for ltk.align
 spec = importlib.util.spec_from_file_location("ltk_voice_under_test", MODULE)
 V = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = V
@@ -22,19 +24,19 @@ def said(text):
 
 
 def stand_in(text, voice, seed):
-    """A tone for each word, with the engine's habits: punctuation kept on words, hyphens split, capitals spelled out."""
+    """A tone for each word, its letters spread evenly over it, and a silence after each mark."""
     import numpy as np
-    out, words, n = [np.zeros(480, np.float32)], [], 480
-    for w in text.split():
-        for part in (list(w.strip(".,?!")) if w.isupper() and len(w) > 1 else w.split("-")):
-            k = int(V.SR * (0.09 + 0.045 * len(part)))
-            x = 0.3 * np.sin(np.arange(k) * 2 * np.pi * 180 / V.SR) * np.minimum(1, np.minimum(np.arange(k), np.arange(k)[::-1]) / 200)
-            words.append((part, n / V.SR, (n + k) / V.SR))
-            out.append(x.astype(np.float32))
-            gap = 6000 if part[-1] in ".?!" else 2400 if part[-1] in ",;:" else 0
-            out.append(np.zeros(gap, np.float32))
-            n += k + gap
-    return np.concatenate(out), words
+    out, letters, n = [np.zeros(480, np.float32)], [], 480
+    for m in re.finditer(r"\S+", text):
+        ix = [i for i in range(*m.span()) if text[i].isalnum() or text[i] == "'"]
+        k = int(V.SR * (0.09 + 0.045 * len(ix)))
+        x = 0.3 * np.sin(np.arange(k) * 2 * np.pi * 180 / V.SR) * np.minimum(1, np.minimum(np.arange(k), np.arange(k)[::-1]) / 200)
+        letters += [(i, (n + k * j / len(ix)) / V.SR, (n + k * (j + 1) / len(ix)) / V.SR) for j, i in enumerate(ix)]
+        out.append(x.astype(np.float32))
+        gap = 6000 if m.group()[-1] in ".?!" else 2400 if m.group()[-1] == "," else 0
+        out.append(np.zeros(gap, np.float32))
+        n += k + gap
+    return np.concatenate(out), letters, 0.0
 
 
 def with_stand_in(fn):
@@ -52,7 +54,7 @@ def with_stand_in(fn):
 def test_import_is_light():
     code = ("import sys, time, importlib.util as u; s = u.spec_from_file_location('v', sys.argv[1]); m = u.module_from_spec(s);"
             "sys.modules['v'] = m; t = time.process_time(); s.loader.exec_module(m); m.estimate('Flip the list.'); m.cached('x');"
-            "print(time.process_time() - t, [x for x in ('neutts', 'huggingface_hub', 'numpy') if x in sys.modules])")
+            "print(time.process_time() - t, [x for x in ('ptts', 'huggingface_hub', 'numpy') if x in sys.modules])")
     out = subprocess.run([sys.executable, "-c", code, MODULE], capture_output=True, text=True, check=True).stdout
     secs, mods = out.split(" ", 1)
     assert mods.strip() == "[]", mods
@@ -64,7 +66,7 @@ def test_reading():
         "2x + 1 = 10,000": "two X plus one equals ten thousand", "O(N log N)": "O of N log N", "f(x)": "f of x",
         "x² and x^3 and 2^n": "x squared and x cubed and two to the n", "e^{iπ} = -1": "e to the i pi equals minus one",
         "N/2, N-1, and/or": "N over two N minus one and or", "1/2 or 3/4": "one half or three quarters",
-        "in 1965, 2048 or 2000": "in nineteen sixty five twenty forty eight or two thousand", "50% of 3.14": "fifty percent of three point one four",
+        "in 1965, 2048 or 2000": "in nineteen sixty five twenty forty eight or two thousand", "50% of 3.14": "fifty percent of three point one four", "3.1415": "three point one, four, one, five",
         "the k-th 2x2 matrix": "the kth two by two matrix", "10–20, 3-4-5": "ten to twenty three four five",
         "sin(x), the sin": "sine of x the sin", "Δx → 0": "delta x goes to zero", "n! ways": "n factorial ways", "$5": "five dollars",
     }.items():
@@ -93,8 +95,13 @@ def test_warns_about_unspeakable():
 def test_what_the_model_reads():
     for text, want in {
         "So [Cooley](Kooley) — and “Tukey”…  flip (or not) it": "So Kooley, and Tukey... flip, or not, it.",
-        "NumPy's FFT, iff x² < 4!": "num pie's FFT, if and only if x squared is less than four!",
+        "NumPy's FFT, iff x² < 4!": "num-pie's FFT, if and only if ex squared is less than four!",
         "Why?\n\n— Because": "Why? Because.",
+        "Two parts: x; y": "Two parts, ex, why.",                    # the model skips : and ; without a pause
+        "Möbius, Poincaré and Erdős's": "Mobius, pwahn-car-ay and air-dish's.",  # and knows no accent but é
+        "e to the s t, O(N log N)": "ee to the ess tee, oh of N log N.",  # and swallows single letters
+        "A matrix A, a^2 and a cat. A times I": "A matrix ay, ay squared and a cat. ay times I.",
+        "a plus sign, a + b, a and b": "a plus sign, ay plus bee, ay and bee.",
     }.items():
         s, own = V._script(V._tokens(text))
         assert s == want and len(own) == len(s), (text, s)
@@ -115,12 +122,24 @@ def test_what_the_model_reads():
         assert all(len(V._script([toks[i] for i in c])[0]) < 330 for c in cs)
 
 
-def test_align():
+def test_spans():
     s, own = V._script(V._tokens("The FFT is twenty-one times better"))
-    words = [("the", 0, .1), ("F", .1, .2), ("F", .2, .3), ("T", .3, .4), ("is", .4, .5), ("twenty", .5, .7), ("one", .7, .8), ("tymes", .8, 1.0), ("better.", 1.0, 1.3)]
-    at = list(V._align(s, own, words).values())
-    want = [(0, .1), (.1, .4), (.4, .5), (.5, .7), (.7, .8), (.8, 1.0), (1.0, 1.3)]
-    assert len(at) == len(want) and all(abs(a - c) < 0.05 and abs(b - d) < 0.05 for (a, b), (c, d) in zip(at, want)), at
+    assert s == "The FFT is twenty one times better."
+    wav, letters, _ = stand_in(s, None, 1)
+    span = V._spans(own, letters)
+    first = {i: letters[[k for k, _, _ in letters].index(own.index(i))][1] for i in span}
+    assert len(span) == 7 and all(abs(span[i][0] + V.LAG - first[i]) < 1e-9 and span[i][1] > span[i][0] for i in span), span
+
+
+def test_align():
+    import numpy as np
+    from ltk import align as A
+    sy, own = A._symbols("The FFT, don't. Naïve I")
+    assert "".join(sy) == "^the FFT,don't.nave i." and [i for i in own if i >= 0] == [0, 1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17, 19, 20, 22]
+    s = np.full((9, 4), -5.0)                    # ^ a gap b: the gap may be left out, a and b may not
+    s[:3, 0] = s[3:6, 1] = s[6:, 3] = 0
+    assert A._path(s, np.array([False, False, True, False])).tolist() == [0, 0, 0, 1, 1, 1, 3, 3, 3]
+    assert A._path(s, np.array([False] * 4)).tolist().count(2) == 1
 
 
 def check_clip(text):
@@ -163,13 +182,24 @@ def test_synth():
 def test_retries():
     good, tried = V._infer, []
 
-    def flaky(text, voice, seed):                # the first take drags one word for four seconds
+    def flaky(text, voice, seed):                # the first take drags one word for four seconds, the second repeats some
         tried.append(seed)
-        wav, words = good(text, voice, seed)
-        return (wav, [(w, a, b + 4 * (i == 2)) for i, (w, a, b) in enumerate(words)]) if len(tried) == 1 else (wav, words)
+        wav, letters, doubt = good(text, voice, seed)
+        drag = 4 * (len(tried) == 1)
+        return wav, [(i, a, b + drag * (k == 13)) for k, (i, a, b) in enumerate(letters)], 9.0 * (len(tried) == 2)
     V._infer = flaky
     clip = V.synth("Every other pair of numbers swaps places here.")
-    assert tried == list(V.SEEDS[:2]) and all(w.end - w.start < 1 for w in clip.words), tried
+    assert tried == [1, 2, 3] and all(w.end - w.start < 1 for w in clip.words), tried
+
+
+def test_doubt():
+    """Words that the voice repeats are noticed."""
+    if not V.ready():
+        return print("skipped: the model isn't on this computer")
+    from ltk.align import align
+    s = "The door was open, so the cat walked into the garden and sat down."
+    assert V._infer(s, V.VOICE, 1)[2] < 5
+    assert align(V._infer(s.replace("into the", "into the into the"), V.VOICE, 1)[0], s)[1] > 5
 
 
 def test_real():
@@ -181,8 +211,7 @@ def test_real():
     os.remove(clip.path)
     again = V.synth(TEXT)
     V.unload()
-    off = max(abs(a.start - b.start) for a, b in zip(again.words, clip.words))  # the same line comes out the same, but for
-    assert len(again.words) == len(clip.words) and off < 0.03, off              # rounding when the other processor speaks it
+    assert again == clip                         # the same line comes out the same
     assert abs(V.estimate(TEXT).dur / clip.dur - 1) < 0.15, (V.estimate(TEXT).dur, clip.dur)
     print(json.dumps([[w.text, w.start, w.end] for w in clip.words]), clip.dur)
 

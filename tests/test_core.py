@@ -434,6 +434,83 @@ def an_animation_keeps_its_own_run_time():
 
 
 @case
+def field_inside_an_outline():
+    ring = Annulus(1.0, 2.0).shift(LEFT * 3)
+    s = Scene("s", voice.estimate)
+    f = Field(lambda x, y, t: np.ones_like(x), vmin=0, vmax=1, cmap=[WHITE, WHITE], inside=ring)
+    s.add(f)
+    s.play(f.animate.shift(RIGHT * 6), run_time=1)
+    s.finish()
+    at = lambda t, x: int(shot(s, t)[H // 2, round((x + 64 / 9) * W * 9 / 128)].max())
+    assert at(0, -4.5) > 240 and at(0, -1.5) > 240 and max(at(0, -3), at(0, 1.5), at(0, 4.5)) < 10, "only the ring shows it"
+    assert at(1, 4.5) > 240 and max(at(1, 3), at(1, -4.5)) < 10, "and it moves with the field"
+
+
+@case
+def check_says_what_is_slow_and_how_much_too_long():
+    import contextlib
+    import io
+    from ltk import cli
+    text = """from ltk import *
+import time
+def heavy():
+    time.sleep(0.4)
+@scene
+def one(s):
+    heavy()
+    for k in range(6): s.say("This is a line of narration, and it goes on for a while so that the whole thing lasts long enough to be over.")
+"""
+    from ltk import check as C
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "v.py")
+        with open(f, "w") as h:
+            h.write(text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["check", f, "--max", "0.5", "--no-board"])
+        assert re.search(r"Over 0.5 minutes by about \d+ words", out.getvalue()), out.getvalue()
+        with C.Slowest(f) as slow:
+            load(f)
+        assert "heavy (v.py:4)" in (slow.report(6) or "") and slow.report(1) is None, slow.report(6)
+
+
+@case
+def only_unseen_pictures_are_shown_again():
+    import contextlib
+    import io
+    from PIL import Image
+    from ltk import cli
+    text = """from ltk import *
+@scene
+def one(s):
+    c = Circle(); s.play(ShowCreation(c)); s.play(c.animate.shift(RIGHT)); s.wait()
+@scene
+def two(s):
+    s.add(*[Line((-6, y / 14, 0), (-3, y / 14, 0), color=YELLOW, stroke_width=2) for y in range(-40, 40)])      # what JPEG blurs most
+    c = Square(color=BLUE); s.play(ShowCreation(c)); s.play(c.animate.shift(LEFT)); s.wait()
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f, board = os.path.join(d, "v.py"), os.path.join(d, ".ltk", "board")
+
+        def check(a, b, read=()):
+            for r in read:                                        # opening a file is what marks it as seen
+                p = os.path.join(board, r)
+                os.utime(p, (os.stat(p).st_mtime + 1, os.stat(p).st_mtime))
+            with open(f, "w") as h:
+                h.write(text.replace(a, b))
+            with contextlib.redirect_stdout(io.StringIO()) as o:
+                cli.main(["check", f, "--no-voice"])
+            return o.getvalue()
+        assert "new" not in check("", "") and "new.jpg" not in check("BLUE", "RED"), "nothing has been looked at yet"
+        got = check("BLUE", "GREEN", ("one.jpg", "two.jpg"))
+        assert "one.jpg  (nothing new)" in got and "two.jpg  (" in got and "new.jpg" in got, got
+        n = int(re.search(r"\((\d+) pictures\)", got)[1])
+        assert "(%d pictures)" % n in check("BLUE", "GREEN"), "still not looked at"
+        assert Image.open(os.path.join(board, "new.jpg")).width > 1000            # this looks at it, too
+        assert check("BLUE", "GREEN", ("new.jpg",)).count("(nothing new)") == 2
+
+
+@case
 def recipes_are_found_by_word():
     import contextlib
     import io
@@ -445,7 +522,8 @@ def recipes_are_found_by_word():
         return o.getvalue()
     assert said("crowd").count("\n") >= 4 and "@scene" not in said("crowd") and "crowd_sorts_itself" in said("crowd")
     assert said("crowd_sorts").count("@scene") == 1 and said("heat_flow", "race_down").count("@scene") == 2 and said("heat_flw").count("@scene") == 1
-    assert "coulomb" not in said() and said().count("\n") > 80
+    names = said()
+    assert "coulomb" not in names and len(names) < 3500 and all(k in names.split() for k in ("epicycles", "gates_that_add", "heat_flow", "crowd_sorts_itself"))
     try:
         recipe("qqqqqq")
         raise AssertionError("an unknown recipe must say so")

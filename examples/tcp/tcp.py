@@ -6,10 +6,10 @@ The picture: one house, all the way through. Two laptops, each with a pile of wh
   is somewhere on that line. To the right of the piles, at the same height, what they did so far.
 The wish: both piles jump up and down, and nothing can be read off them; if only there were something that one of the two moves leaves alone. The exercise at the end asks for it again.
 The slow step: one round with the extra piece, on 28 and 4; then said again with a gentler rule and with a dozen laptops. No letters: the crate already says it for any numbers.
-Their doubt: "only one packet falls off, so only one of you gets cut." Answered with eight yellow blocks that level out at the same twelve.
+Their doubt: "only one packet falls off, so only one of you gets cut." They bet on whose, with all 32 laid out; then eight cases side by side: seven times fourteen off, once two on.
 Example: 4 and 28 of 32: 24 apart, then 12, 6, 3. Every pile here is in packets out there, which isn't speed: the ending needs the difference.
 Chain: where do they settle? | but why would anyone push a line until it breaks? | so one round, and it can't be read | so the extra piece | so other rules can be judged by it
-  | but only one packet falls off | and if you climb faster, the extra piece is no use: what is?
+  | but only one packet falls off: whose? | and if you climb faster, the extra piece is no use: what is?
 Unlike moth, kalman and poles: nothing is taken back at the end, and the last scene hands over a problem with a hint, and an answer to check yourself against.
 """
 from ltk import *
@@ -41,7 +41,7 @@ assert all(p[1:] == (4, 28) for p in GENTLE[::2])
 assert EVEN[-1][0] == 45 and 1.3 < 45 * .030 and 45 * .045 < 2.1            # "a couple of seconds": 30 ms a round trip, 45 with a half-full queue
 assert 32000 / 40 == 800 and 40 / 8 == 5                                   # Jacobson & Karels 1988: LBL to UC Berkeley, 400 yards, 32 kbit/s to 40 bit/s, October 1986
 YOURS, THEIRS = run(4, 28, 1, who=[0]), run(4, 28, 1, who=[1])
-assert YOURS[-1][1:] == (3, 29) and THEIRS[-1][1:] == (11, 21)             # 26 apart, once; 10 apart, seven times
+assert YOURS[-1][1:] == (3, 29) and THEIRS[-1][1:] == (11, 21)             # still 26 apart, once, or 10 apart, seven times
 for y in range(ROOM + 1):                                                  # for any split, the average over whose packet falls off is what you get when both are cut
     gap = lambda who: (lambda p: p[2] - p[1])(run(y, ROOM - y, 1, who=[who])[-1])
     assert abs(y / ROOM * gap(0) + (ROOM - y) / ROOM * gap(1) - (ROOM - 2 * y) / 2) < 1e-9
@@ -376,55 +376,66 @@ def other_rules(s):
     s.clear(keep=[G.pipe, G.router, G.server])
 
 
-BLOCKS = [10] * 7 + [26]                                                   # the extra piece after each of eight losses: seven of them your roommate's, one yours
-assert sum(BLOCKS) / 8 == half(24) == 26 - 7 * 2 == 12
+assert THEIRS[1][1:] == (4, 14) and YOURS[1][1:] == (2, 28) and 28 / ROOM == 7 / 8           # the extra piece loses 14, seven times out of eight, or gains 2; -12 on average, as before
 STAGGER = stagger(16, 32)
 assert 3 < STAGGER[-1][0] * .045 < 6 and min(p[1] - p[2] for p in STAGGER[2:]) < -5 and max(p[1] - p[2] for p in STAGGER) > 5       # "a few seconds", each ahead for a while
+LEAD = STAGGER[8]                                                          # the furthest you get ahead; the next three cuts are yours
+assert LEAD[1] == max(p[1] for p in STAGGER) and all(b[1] < a[1] and b[2] == a[2] for a, b in zip(STAGGER[8:14:2], STAGGER[9:14:2]))
 
 
 @scene(title="Whose packet falls off")
 def whose_packet(s):
-    A = House(YOURS + [(19, 4, 28)] + [(20 + p[0], *p[1:]) for p in THEIRS], crate=1)
+    again = 24.5                                                           # the same start a second time, 64 packets further on: jumping there doesn't show on the line
+    A = House(THEIRS + [(19, 4, 28)] + [(again + p[0], *p[1:]) for p in YOURS], crate=1)
     s.add(A.pipe, A.router, A.server)
-    s.say("On a real line, though, it's usually one packet that finds the queue full, and only its owner gets cut. If that's you, the extra piece grows to twenty-six.",
+    s.say("All this time, though, I've been cutting everybody at the same moment. On a real line, it's usually a single packet that finds the queue full, and only its owner gets cut.",
           FadeIn(Group(A.cables, A.flow, A.router, A.server, A.you, A.mate, A.floor, A.piles, A.size)),
-          {"finds": A.lost(YOU), "gets cut": A.t.to(1), "extra -> grows": A.t.to(2, rate_func=linear)})
-    bx, shown, v = [-1.75 + 1.1 * i for i in range(8)], [ValueTracker(0) for _ in range(8)], ValueTracker(0)
-    sent = lambda i: smooth(float(np.clip(v() * 2.2 - .2 * (6 - i), 0, 1)))   # block i gets two packets of the tall one, which hands out its top ones first
-
-    def blocks():
-        g = Group()
-        for i, x in enumerate(bx):
-            if shown[i]() < .01: continue
-            u = sent(i) if i < 7 else 0
-            n = 10 if i < 7 else 12 + 2 * sum(sent(j) < .001 for j in range(7))
-            g.add(bricks(x, FL, n, OFF, .95 * shown[i](), w=.86),
-                  Rectangle(width=.5, height=.17, color=BLACK, stroke_width=2, fill_color=MATE if i < 7 else YOU, fill_opacity=shown[i]()).move_to((x, FL + 2.5 * U, 0)))
-            if u > 0: g.add(bricks(bx[7] + (x - bx[7]) * u, FL + U * ((12 + 2 * i) * (1 - u) + 10 * u) + 1.2 * np.sin(PI * u), 2, OFF, w=.86))
-            top = 12 if u > .99 else n
-            if not (i < 7 and .3 < u < .99 or i == 7 and 0 < v() and n > 12): g.add(Tex(str(top), font_size=48, color=OFF).set_opacity(shown[i]()).move_to((x, H(top) + .28, 0)))
-        return g
-    eight = live(blocks)
-    s.add(eight)
-    s.play(shown[7].to(1), run_time=.6)
-    with s.say("But twenty-eight of the thirty-two packets out there are your roommate's, so seven times out of eight, it's one of theirs that gets thrown away, "
-               "and the extra piece drops to ten.") as b:
-        s.play(A.t.to(0), run_time=1)
-        A.t.set_value(20)
-        b("thirty-two"); s.play(Indicate(A.pipe, color=MATE), run_time=1)
-        b("thrown away"); s.play(A.lost(MATE))
-        s.play(A.t.to(21), run_time=.8); s.play(A.t.to(28, rate_func=linear), run_time=1)
-        s.play(LaggedStart(*[shown[i].to(1) for i in range(7)], lag_ratio=.2), run_time=1.5)
-    twelve = DashedLine((bx[0] - .5, H(12), 0), (6.8, H(12), 0), color=WHITE, stroke_width=2)
-    s.say("Put all eight cases side by side, shave down this tall one, and share out what comes off, two packets each. They all stand at twelve, "
-          "so on average, the extra piece still gets cut in half.",
-          {"shave -> packets each": v.to(1, rate_func=linear), "They all": ShowCreation(twelve)}, hold=.6)
-    R = House(STAGGER, k=8.7 / STAGGER[-1][0])
-    s.play(FadeOut(Group(eight, twelve, A.piles, A.size)), FadeIn(Group(R.piles, R.tops)), run_time=.8)
+          {"cutting everybody": [A.lost(MATE), A.lost(YOU, -.3)], "finds": A.lost(GREY_B)})
+    # the 32 packets, eight to a row: seven of theirs, one of yours
+    bx, by = [-1.75 + 1.1 * i for i in range(8)], [3.3, 2.0, .7, -.6]
+    cell = lambda k: (bx[k % 8], by[k // 8], 0)
+    packs = [Rectangle(width=.34, height=.72, stroke_width=0, fill_color=YOU if k % 8 == 7 else MATE, fill_opacity=.95).move_to(cell(k)) for k in range(32)]
+    out_of = [(X[YOU], H(k // 8 + .5), 0) if k % 8 == 7 else (X[MATE], H(27.5 - k + k // 8), 0) for k in range(32)]
+    HOPS = [12, 25, 6, 19, 1, 30, 15, 20, 9, 27, 4, 18, 29, 0, 22, 11, 24, 5, 16, 10, 28, 3, 23]     # where the red frame goes: about one in eight is yours, as it should be
+    THIS, THAT = 19, 22                                                    # it stops on one of theirs; later on one of yours
+    assert HOPS[THIS] % 8 < 7 and HOPS[THAT] % 8 == 7
+    hop = ValueTracker(0)
+    frame = live(lambda: Rectangle(width=.62, height=1.0, color=LOST, stroke_width=6).move_to(cell(HOPS[int(hop() + 1e-6)])))
+    s.say("Here's the start again, with all thirty-two packets laid out, and any one of them could be the one that gets thrown away. "
+          "Whose would you bet on, and what would that do to the extra piece?",
+          {"thirty-two -> laid out": LaggedStart(*[FadeInFromPoint(p, q) for p, q in zip(packs, out_of)], lag_ratio=.04), "any one": FadeIn(frame), "could be -> $": hop.to(14, rate_func=linear)})
+    s.checkpoint("6.1", "One of these thirty-two packets gets thrown away, and only its owner is cut. Whose is it likely to be, and what does that do to the extra piece?")
+    s.play(hop.to(THIS, run_time=3, rate_func=linear))
+    row = SurroundingRectangle(Group(*packs[:8]), buff=.2, color=WHITE, stroke_width=2)
+    s.say("Seven out of every eight are your roommate's, so it's probably one of theirs. Their pile gets cut in half, yours doesn't, and fourteen packets come off the extra piece.",
+          {"Seven": FadeIn(row), "probably": [FadeOut(row), A.lost(MATE), packs[HOPS[THIS]].animate.set_opacity(.25)], "cut in half": A.shade.to(1, run_time=.5), "fourteen -> $": A.t.to(1)}, hold=.4)
+    A.shade.set_value(0)
+    with s.say("If it's one of yours instead, half of your pile is only two packets, and the extra piece grows by those two.") as b:
+        s.play(A.t.to(0), packs[HOPS[THIS]].animate.set_opacity(.95), run_time=.6)
+        A.t.set_value(again)
+        b.then("yours"); s.play(hop.to(THAT, rate_func=linear), run_time=.5)
+        s.play(A.lost(YOU), packs[HOPS[THAT]].animate(run_time=.5).set_opacity(.25), Succession(Wait(.5), A.shade.to(1, run_time=.5)))
+        b.then("grows"); s.play(A.t.to(again + 1), run_time=1.2)
+    A.shade.set_value(0)
+    # each column of eight becomes one case: what happens to the extra piece of 24
+    line = DashedLine((bx[0] - .5, H(24), 0), (6.8, H(24), 0), color=WHITE, stroke_width=2)
+    stay = Group(*[bricks(x, FL, 10 if i < 7 else 24, OFF, w=.86) for i, x in enumerate(bx)])
+    off = Group(*[bricks(x, H(10), 14, OFF, w=.86) for x in bx[:7]])
+    more = bricks(bx[7], H(24), 2, OFF, w=.86)
+    minus = Group(*[Tex("-14", font_size=48, color=OFF).move_to((x, H(17), 0)) for x in bx[:7]])
+    plus = Tex("+2", font_size=48, color=OFF).move_to((bx[7], H(26) + .27, 0))
+    s.say("So seven times out of eight it loses fourteen, and one time in eight it gains two. Whoever is ahead gets cut more often, and loses more each time, which still wears the extra piece down.",
+          {"^": [A.t.to(again), FadeOut(Group(frame, *packs[8:]), run_time=.5), Succession(Wait(.4), FadeIn(Group(stay, off, line), run_time=.7))],
+           "loses fourteen": [off.animate.set_opacity(.25), FadeIn(minus, DOWN)], "gains two": [FadeIn(more, DOWN), FadeIn(plus, DOWN)],
+           "more often": [Indicate(p, color=MATE) for p in packs[:7]], "loses more": [Indicate(m, color=WHITE) for m in minus]}, hold=1)
+    R = House(STAGGER, k=8.7 / STAGGER[-1][0], crate=1)
+    s.play(FadeOut(Group(*packs[:8], stay, off, more, minus, plus, line, A.piles, A.size)), FadeIn(Group(R.piles, R.size)), run_time=.8)
     s.remove(A.net); s.add(R.net, R.record)
     even = DashedLine((-2.15, H(16), 0), (6.8, H(16), 0), color=WHITE, stroke_width=2)
-    s.say("Let it run, and the two of you stagger around an even split, because the line keeps picking on whoever is ahead, without ever finding out who that is.",
-          {"^ -> finding out": R.t.to(STAGGER[-1][0], rate_func=linear), "even split": FadeIn(even)}, hold=1)
+    s.say("Let it run, and before long it's you who's ahead. Now most of the packets out there are yours, so it's probably you who gets cut, and the two of you stagger around an even split, "
+          "without this router ever finding out who's winning.",
+          {"^ -> ahead": R.t.to(LEAD[0], rate_func=linear), "probably you -> gets cut": R.t.to(STAGGER[14][0], rate_func=linear), "and the two -> $": R.t.to(STAGGER[-1][0], rate_func=linear),
+           "even split": FadeIn(even)}, hold=1)
     s.clear(keep=[A.pipe, A.router, A.server])
 
 
@@ -433,7 +444,8 @@ def take_away(s):
     A = House(FASTER, crate=1, near=True, k=.36)
     s.add(A.pipe, A.router, A.server)
     near = Thing("server", color=YOU, fill=BLACK, height=1.05).move_to((3.25, NY, 0))
-    s.say("Here's one to take with you. Suppose your photos go to a server nearby, and your receipts come back in half the time that your roommate's take. "
+    # cut one at a time, by chance, they would settle near 1.45 to 1 and not 2 to 1 (simulated), hence "cut together again"
+    s.say("Here's one to take with you, and for this one, you both get cut together again. Suppose your photos go to a server nearby, and your receipts come back in half the time that your roommate's take. "
           "Now you climb two packets for every one of theirs.",
           FadeIn(Group(A.cables, A.flow, A.router, A.server, A.you, A.mate, A.floor, A.piles, A.tops)), {"nearby": FadeIn(near, DOWN)})
     plus = live(lambda: Group(*[Tex(t, font_size=60, color=c).move_to((X[c], H(h) + .85, 0)) for t, c, h in (("+2", YOU, A.at()[2]), ("+1", MATE, A.at()[3]))]))

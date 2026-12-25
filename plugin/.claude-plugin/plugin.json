@@ -2,6 +2,6 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "ltk",
   "version": "1.0.0",
-  "description": "3Blue1Brown-style narrated explainer videos on any topic, written by agents in one file and rendered on the GPU in the background: word-synced NeuTTS narration, a one-second checker, live preview, and optional study site, guide and quiz",
+  "description": "3Blue1Brown-style narrated explainer videos on any topic, written by agents in one file and rendered on the GPU in the background: word-synced narration by a local voice (Phonon), a one-second checker, live preview, and optional study site, guide and quiz",
   "author": { "name": "Abhinav Chavali", "email": "abhinavchavali12@gmail.com" }
 }

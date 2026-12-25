@@ -1888,13 +1888,20 @@ def the_crowd_moves(s):
 
 # ---------- the index
 def recipe(*names):
-    """No name: one line per recipe. An exact name (or part of just one): its source. Any other word: a line for each recipe that mentions it."""
+    """No name: every name, by subject. An exact name (or part of just one): its source. Any other word: a line for each recipe that mentions it."""
     import difflib
     import inspect
+    import re
+    import textwrap
     all_ = {k: f for k, f in globals().items() if hasattr(f, "_scene_title")}
     show = lambda ks: print("\n".join(f"{k:{max(map(len, ks))}}  {all_[k].__doc__.splitlines()[0]}" for k in ks))
-    if not names:
-        return show(list(all_))
+    if not names:                                     # names say most of it, and a line for each would cost its reader four times as much
+        src = inspect.getsource(inspect.getmodule(recipe))
+        for head, body in re.findall(r"^# -{6,} ([^\n]+)\n(.*?)(?=^# -{6,} |\Z)", src, re.M | re.S):
+            ks = [k for k in re.findall(r"^@scene[^\n]*\ndef (\w+)", body, re.M) if k in all_]
+            if ks:
+                print(textwrap.fill(f"{head}: " + " ".join(ks), 170, subsequent_indent="  ", break_on_hyphens=False))
+        return print("ltk recipe NAME .. prints them; ltk recipe WORD says what each one that mentions it does")
     for name in names:
         hit = [name] if name in all_ else [k for k in all_ if name in k]
         if len(hit) == 1:
@@ -1909,6 +1916,7 @@ def recipe(*names):
             raise KeyError(f"no recipe {name!r}; there are: {', '.join(all_)}")
 
 
+# ---------- gears, light, orbits, chords, data, gates
 @scene
 def gears_that_mesh(s):
     """Twelve teeth drive eighteen: the marks only line up again after a number of teeth that both 12 and 18 divide, which is 36."""
